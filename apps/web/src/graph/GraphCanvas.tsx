@@ -586,6 +586,27 @@ export function GraphCanvas({
     };
     sigmaInstance?.refresh({ skipIndexation: true });
   }, [graph, view, revision, pulse, palette, theme, sigmaInstance]);
+  // sigma sizes itself on window resizes only: redraw when the stage itself
+  // changes size (the timeline opening under it, a panel closing beside it).
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!sigmaInstance || !container || typeof ResizeObserver === "undefined") return;
+    let first = true;
+    const observer = new ResizeObserver(() => {
+      // The first call reports the size sigma was created with.
+      if (first) {
+        first = false;
+        return;
+      }
+      sigmaInstance.refresh({ skipIndexation: true });
+      placeRing();
+    });
+    observer.observe(container);
+    return () => {
+      observer.disconnect();
+    };
+  }, [sigmaInstance, placeRing]);
+
   const summary = focusSummary(graph, view, highlight);
   const summaryId = useId();
   const helpId = useId();
