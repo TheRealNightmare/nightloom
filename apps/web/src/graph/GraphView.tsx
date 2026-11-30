@@ -64,12 +64,15 @@ import { NodeContextMenu } from "./NodeContextMenu";
 import { applyPins } from "./pins";
 import {
   storedMinimap,
+  storedTimeline,
   storedWheelSetting,
   storeMinimap,
+  storeTimeline,
   storeWheelSetting,
   type MinimapPreference,
 } from "./preferences";
 import { ShortcutsDialog } from "./ShortcutsDialog";
+import { Timeline } from "./Timeline";
 import { usePins, type LayoutPersistence } from "./usePins";
 import { useNow, type FiltersUpdate } from "./useUrlFilters";
 import { connectionsOf, countByType, isNodeVisible } from "./view";
@@ -276,6 +279,17 @@ export function GraphView({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const now = useNow(filters.seen.kind === "preset");
   const visible = useMemo(() => applyFilters(data, filters, { now }), [data, filters, now]);
+  // The timeline counts what every other filter shows, so choosing a time keeps its bars.
+  const [timelineOpen, setTimelineOpen] = useState(storedTimeline);
+  const timelineNodes = useMemo(() => {
+    if (!timelineOpen) return [];
+    const ids = applyFilters(data, { ...filters, seen: EMPTY_FILTERS.seen }, { now });
+    return data.nodes.filter((node) => ids.has(node.id));
+  }, [timelineOpen, data, filters, now]);
+  const toggleTimeline = useCallback((open: boolean) => {
+    setTimelineOpen(open);
+    storeTimeline(open);
+  }, []);
   const groups = useMemo(() => computeGroups(data, visible), [data, visible]);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const collapsed = useMemo(
@@ -780,6 +794,16 @@ export function GraphView({
               </span>
             )}
           </button>
+          <button
+            type="button"
+            className="button"
+            aria-pressed={timelineOpen}
+            onClick={() => {
+              toggleTimeline(!timelineOpen);
+            }}
+          >
+            Timeline
+          </button>
           <ViewModeSwitch mode={mode} onChange={switchMode} />
           {show3d && <DepthSwitch depth={depth} onChange={setDepth} />}
           <ViewMenu
@@ -960,6 +984,20 @@ export function GraphView({
             </button>
           </div>
         </div>
+        {timelineOpen && (
+          <Timeline
+            nodes={timelineNodes}
+            seen={filters.seen}
+            now={now}
+            selected={selected && !selected.group ? selected : null}
+            onSeenChange={(seen) => {
+              updateFilters((current) => ({ ...current, seen }));
+            }}
+            onClose={() => {
+              toggleTimeline(false);
+            }}
+          />
+        )}
       </section>
       <SidePanel
         selected={selected}

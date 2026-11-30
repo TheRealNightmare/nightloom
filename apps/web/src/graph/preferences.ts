@@ -7,6 +7,7 @@ import { isWheelSetting, type WheelSetting } from "./wheel";
 
 export const WHEEL_STORAGE_KEY = "nightloom.graph.wheel";
 export const MINIMAP_STORAGE_KEY = "nightloom.graph.minimap";
+export const TIMELINE_STORAGE_KEY = "nightloom.graph.timeline";
 
 /** "auto": shown above MINIMAP_DEFAULT_THRESHOLD visible entities. */
 export type MinimapPreference = "auto" | "on" | "off";
@@ -43,4 +44,13 @@ export function storedMinimap(): MinimapPreference {
 
 export function storeMinimap(value: MinimapPreference): void {
   write(MINIMAP_STORAGE_KEY, value);
+}
+
+/** Whether the timeline strip is open under the graph (closed by default). */
+export function storedTimeline(): boolean {
+  return read(TIMELINE_STORAGE_KEY) === "on";
+}
+
+export function storeTimeline(open: boolean): void {
+  write(TIMELINE_STORAGE_KEY, open ? "on" : "off");
 }
