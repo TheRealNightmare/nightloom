@@ -180,7 +180,7 @@ services:
   # tunnel in the Cloudflare dashboard with the service http://web:8080 and
   # put its token in TUNNEL_TOKEN (docs/DEPLOYMENT.md).
   cloudflared:
-    image: cloudflare/cloudflared:2026.11.1
+    image: cloudflare/cloudflared:2026.11.2
     profiles: [tunnel]
     restart: unless-stopped
     # Updates come from a new pinned image, never from cloudflared itself.
