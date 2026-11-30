@@ -24,6 +24,7 @@ from nightloom_api.routers import (
     audit,
     auth,
     cases,
+    changes,
     evidence,
     export,
     graph,
@@ -104,6 +105,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(evidence.router, prefix=resolved.api_prefix)
     app.include_router(monitoring.watches_router, prefix=resolved.api_prefix)
     app.include_router(monitoring.alerts_router, prefix=resolved.api_prefix)
+    app.include_router(changes.router, prefix=resolved.api_prefix)
     return app
 
 

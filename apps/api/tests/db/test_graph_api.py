@@ -579,6 +579,44 @@ async def test_delete_entity(world: World, infra: Infra) -> None:
     assert len(await events_since(infra, mark)) == 1
 
 
+async def test_hand_edits_are_in_the_change_log_until_the_entity_is_deleted(
+    world: World,
+) -> None:
+    editor = world.clients["editor"]
+    changes_url = case_url(world.case_id, "/changes")
+    await add_entity(editor, world.case_id, "domain", "example.org")
+    await add_entity(editor, world.case_id, "domain", "example.org", properties={"registrar": "A"})
+    await add_entity(editor, world.case_id, "domain", "www.example.org")
+    await add_relationship(
+        editor, world.case_id, "HAS_SUBDOMAIN", "domain:example.org", "domain:www.example.org"
+    )
+    # Repeating a relationship merges an observation; nothing new to log.
+    await add_relationship(
+        editor, world.case_id, "HAS_SUBDOMAIN", "domain:example.org", "domain:www.example.org"
+    )
+    body = (await world.clients["viewer"].get(changes_url)).json()
+    assert [
+        (item["kind"], item["entity_key"], item["property"], item["new_value"])
+        for item in body["items"]
+    ] == [
+        ("relationship_added", "domain:example.org", None, None),
+        ("entity_added", "domain:www.example.org", None, None),
+        ("property_changed", "domain:example.org", "registrar", "A"),
+        ("entity_added", "domain:example.org", None, None),
+    ]
+    assert {item["source"] for item in body["items"]} == {"manual"}
+    editor_id = (await editor.get(f"{PREFIX}/auth/me")).json()["id"]
+    assert {item["actor_id"] for item in body["items"]} == {editor_id}
+    assert body["items"][0]["target_key"] == "domain:www.example.org"
+
+    assert (await delete_entity(editor, world.case_id, "domain:www.example.org")).status_code == 204
+    left = (await world.clients["viewer"].get(changes_url)).json()["items"]
+    assert [(item["kind"], item["entity_key"]) for item in left] == [
+        ("property_changed", "domain:example.org"),
+        ("entity_added", "domain:example.org"),
+    ]
+
+
 async def test_delete_person_entity_is_audited_by_digest(world: World, infra: Infra) -> None:
     owner = world.clients["owner"]
     case_id = await person_case(owner)

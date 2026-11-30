@@ -545,7 +545,7 @@ Every entity node has the label `:Entity` plus its type's label and the properti
 | --- | --- | --- |
 | `POST /entities` | editor, owner; case `open` | `{type, value, properties?, note?, phone_region?}`; `201` new, `200` merged into an existing entity; `422` normalization or property errors; `403` person-related type in a case that does not allow them; `409` case not open |
 | `GET /entities/{key}` | member | the entity and its number of `neighbours`; percent-encode the key (`/` included); `422` non-canonical key, `404` unknown |
-| `DELETE /entities/{key}` | editor, owner; case `open` | `204`; deletes its relationships too |
+| `DELETE /entities/{key}` | editor, owner; case `open` | `204`; deletes its relationships too, and their [change log](#change-log) rows |
 | `POST /relationships` | editor, owner; case `open` | `{type, source_key, target_key, note?}`; `201` / `200` like entities; `422` unknown endpoint, pair not allowed, missing `RELATED_TO` note |
 | `GET /graph` | member | `?types=domain&types=ip_address&limit=2000` (1–10,000): nodes ordered by key, the edges between them (at most five per node), and `truncated` when either limit cut something off |
 
@@ -1068,6 +1068,22 @@ A case **owner** can watch Domains of the case's graph for new certificates ([`m
 - **Seeing them.** `GET /cases/{id}/ct-alerts` lists the newest 50 (`unseen=true` for those nobody marked seen) and the number unseen, for members. The Graph tab shows unseen alerts over the graph (read again every minute), with *Show in graph* to highlight what is new; editors and owners *Mark seen* one or all (`POST …/ct-alerts/acknowledge`, optional `ids`; one `ct_alert.acknowledge` event with the count). Seen is per case, not per person.
 
 Keyword watches (certificates for any name containing a word, to catch lookalikes) are not supported yet: crt.sh's search by pattern is too slow to run every hour. The [typosquat Shuttle](#the-typosquat-shuttle) covers lookalikes for now.
+
+## Change log
+
+The graph keeps only the latest state of each entity and relationship (properties are overwritten, sightings summarized). The change log ([`changes/`](../apps/api/src/nightloom_api/changes), table `graph_changes`, migration `0015_change_log`) is its history: one row for each thing an observation added or changed.
+
+| Kind | When | Row holds |
+| --- | --- | --- |
+| `entity_added` | an upsert created the node | the entity's key, type and sensitivity |
+| `relationship_added` | an upsert created the relationship (a repeat only merges a sighting) | type, source (`entity_key`) and target key and types; `person` sensitivity when either end is |
+| `property_changed` | an upsert of an existing node gave a property a different value | the property, `old_value` (null when it had none) and `new_value`, as JSON |
+
+Every row has the observation's `observed_at` (a replay from the [result cache](#jobs-and-the-worker) keeps the original fetch time), `recorded_at`, the `source`, and the `job_id` (a Shuttle) or `actor_id` (by hand, `source: manual`). A property a finding leaves out keeps its value and is not a change. When a Shuttle last looked (`*_checked_at`, the ports `port-check` tried, `screenshot_at`) changes on every run and is not tracked (`is_tracked_property`).
+
+- **Writing.** The entity upsert reads the node's properties before setting the new ones (`WITH x, x {.*} AS before`) and returns the tracked ones that differ (`EntityRecord.changes`). The worker adds the rows in the transaction that holds the case's share lock for that finding, right after the graph write; the graph API in the transaction that records the audit event. Like the audit event, a row can be missing if PostgreSQL fails after Neo4j committed; it never describes a write that did not happen.
+- **Reading.** `GET /cases/{id}/changes` (members): `since` / `until` (ISO 8601 with a time zone; observed in `[since, until)`), `kind` (repeatable), `entity` (a key: its rows and those of its relationships, from either end), `limit` (1–200, default 50) and `cursor` (the previous page's `next_cursor`, keyset on `(observed_at, id)`). Newest first, with `counts` of each kind for the whole window, not just the page.
+- **Forgetting.** Deleting an entity deletes its rows and those of its relationships (the audit log keeps the deletion); deleting a case deletes all of them. Person-related values are kept like the graph's own: case members already see them, and they go when the entity does.
 
 ## AI layer
 

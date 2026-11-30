@@ -28,6 +28,7 @@ from nightloom_api.audit.actions import AuditAction, AuditOutcome, TargetType
 from nightloom_api.auth import clock
 from nightloom_api.cases.access import Capability, CaseAccess, case_access, record_denial
 from nightloom_api.cases.models import CaseStatus
+from nightloom_api.changes import service as changes
 from nightloom_api.graph.privacy import audit_target, key_details
 from nightloom_api.graph.repository import (
     DEFAULT_GRAPH_LIMIT,
@@ -230,6 +231,12 @@ async def create_entity(
         graph.write() as ops,
     ):
         record = await ops.upsert_entity(access.case.id, entity, observation)
+        changes.add(
+            db,
+            changes.entity_changes(
+                access.case.id, record, observation, actor_id=access.actor.user_id
+            ),
+        )
         await audit.record(
             db,
             action=AuditAction.ENTITY_CREATE,
@@ -291,6 +298,8 @@ async def delete_entity(
             await db.rollback()
             raise HTTPException(status.HTTP_404_NOT_FOUND, ENTITY_NOT_FOUND)
         personal = deleted.sensitivity == Sensitivity.PERSON
+        # Its history goes with it.
+        await changes.forget_entity(db, access.case.id, key)
         await audit.record(
             db,
             action=AuditAction.ENTITY_DELETE,
@@ -360,6 +369,12 @@ async def create_relationship(
                 body.target_key,
                 observation,
                 allow_person_entities=access.case.allow_person_entities,
+            )
+            changes.add(
+                db,
+                changes.relationship_changes(
+                    case_id, record, observation, actor_id=access.actor.user_id
+                ),
             )
             # Unknown sensitivity is treated as personal (hashed), never logged in clear.
             source_sensitivity = record.source_sensitivity or Sensitivity.PERSON

@@ -97,11 +97,12 @@ Person-related Shuttles are opt-in per case (`allow_person_entities`), declare `
 
 Decisions (2026-11-30):
 - Time in the graph is what Nightloom already records: each entity's and relationship's first and last sighting. The timeline counts entities by first sighting and sets the existing *seen between* filter, so the graph, the Filters panel, links and saved views all share one time selection.
-- Change diffs need history the graph does not keep (it holds only the latest properties): a per-case change log, written by the worker as findings are merged (entity or relationship added, property changed, sighting gap), read as "what changed between two dates".
+- Change diffs need history the graph does not keep (it holds only the latest properties): a per-case change log, written by the worker as findings are merged (entity or relationship added, property changed), read as "what changed between two dates".
 - Scheduled monitoring re-runs a scan profile on a case's chosen entities daily or weekly, opt-in by the owner, under the owner's job limit and rights (re-checked at each run, like Certificate Transparency watches), and alerts on changes from the change log.
 
 - [x] Timeline view (a strip under the graph: entities by first seen per day, week, month or year; choosing bars filters the graph to that time)
-- [ ] Change diffs
+- [x] Change log (what each observation added or changed: entities, relationships, property values; `GET /cases/{id}/changes` by time window, kind or entity)
+- [ ] Change diffs (a *Changes* view in the web app: what changed between two dates, linked to the graph)
 - [ ] Scheduled monitoring (beyond the hourly Certificate Transparency watches of 0.3.0)
 - [ ] Keyword watches for Certificate Transparency (certificates for any name containing a word)
 - [ ] Linked map and timeline views

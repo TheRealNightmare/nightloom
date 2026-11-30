@@ -70,6 +70,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from nightloom_api.audit.service import Actor
 from nightloom_api.auth import clock
 from nightloom_api.cases.models import Case
+from nightloom_api.changes import service as changes
 from nightloom_api.graph.repository import (
     EndpointNotFoundError,
     GraphCommitError,
@@ -405,11 +406,6 @@ class JobRun:
                 raise _StopRunError(_denied(service.ERROR_NOT_ALLOWED, "requester_not_allowed"))
             yield db, case
 
-    @contextlib.asynccontextmanager
-    async def locked_case(self) -> AsyncIterator[Case]:
-        async with self.locked() as (_db, case):
-            yield case
-
     async def check_start(self) -> EntityInput:
         """Every guardrail, again, at execution time. Returns the input entity.
 
@@ -496,10 +492,15 @@ class JobRun:
         observation = self.observation(
             confidence=finding.confidence, admiralty=finding.admiralty, note=finding.note
         )
-        async with self.locked_case() as case:
+        async with self.locked() as (db, case):
             if entity.sensitivity == Sensitivity.PERSON and not case.allow_person_entities:
                 raise _RejectedError("person_entities_disabled")
             record = await self.config.graph.upsert_entity(self.case_id, entity, observation)
+            # The change log commits with the case lock's transaction.
+            changes.add(
+                db,
+                changes.entity_changes(self.case_id, record, observation, job_id=self.job_id),
+            )
         if record.created:
             self.stats.entities_created += 1
             self.stats.touch_new(entity.key)
@@ -526,7 +527,7 @@ class JobRun:
             confidence=finding.confidence, admiralty=finding.admiralty, note=finding.note
         )
         personal = Sensitivity.PERSON in (sensitivity_of(source.type), sensitivity_of(target.type))
-        async with self.locked_case() as case:
+        async with self.locked() as (db, case):
             if personal and not case.allow_person_entities:
                 raise _RejectedError("person_entities_disabled")
             try:
@@ -544,6 +545,10 @@ class JobRun:
                 raise _RejectedError("relationship_not_allowed") from error
             except PersonEntitiesDisabledError as error:
                 raise _RejectedError("person_entities_disabled") from error
+            changes.add(
+                db,
+                changes.relationship_changes(self.case_id, record, observation, job_id=self.job_id),
+            )
         if record.created:
             self.stats.relationships_created += 1
         else:

@@ -36,6 +36,7 @@ from nightloom_api.audit.models import AuditEvent
 from nightloom_api.auth import clock
 from nightloom_api.auth.models import Role, User
 from nightloom_api.cases.models import Case, CaseMember, CaseStatus
+from nightloom_api.changes.models import GraphChange
 from nightloom_api.config import Settings, get_settings
 from nightloom_api.graph.repository import GraphRepository
 from nightloom_api.infra import Infra
@@ -353,6 +354,34 @@ async def test_finding_overrides_and_defaults(world: World) -> None:
     assert (rated.admiralty, rated.max_confidence, rated.note) == ("B3", 0.6, "reported")
     plain = edges["domain:www.shop.example.co.uk"]
     assert (plain.admiralty, plain.max_confidence) == ("C3", 0.7)
+
+
+async def test_what_a_job_adds_is_in_the_change_log(world: World) -> None:
+    shuttle = scripted(
+        [
+            domain("example.co.uk"),
+            sub("example.co.uk", "www.shop.example.co.uk"),
+            # Seen twice in one run: logged once.
+            domain("example.co.uk"),
+        ]
+    )
+    job_id = await world.queue(shuttle)
+    assert await run_job(job_id, world.config(shuttle)) == JobStatus.SUCCEEDED
+    async with world.infra.sessionmaker() as db:
+        rows = list(
+            (
+                await db.execute(
+                    select(GraphChange).where(GraphChange.job_id == job_id).order_by(GraphChange.id)
+                )
+            ).scalars()
+        )
+    assert [(row.kind, row.entity_key, row.target_key) for row in rows] == [
+        ("entity_added", "domain:example.co.uk", None),
+        ("relationship_added", "domain:example.co.uk", "domain:www.shop.example.co.uk"),
+    ]
+    assert {row.source for row in rows} == {"shuttle:scripted@1.0.0"}
+    assert {row.case_id for row in rows} == {world.case_id}
+    assert all(row.actor_id is None for row in rows)
 
 
 # --- rejected findings -------------------------------------------------------------------
