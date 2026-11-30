@@ -81,6 +81,25 @@ class Provenance:
 
 
 @dataclass(frozen=True)
+class PropertyChange:
+    """A property an upsert gave a new value (``old`` is None when it had none)."""
+
+    name: str
+    old: Any
+    new: Any
+
+
+def is_tracked_property(name: str) -> bool:
+    """Whether a change of this property is worth recording in the change log.
+
+    When a Shuttle last looked (``*_checked_at``, which ports it tried, when a
+    screenshot was taken) changes on every run and says nothing about the
+    entity itself.
+    """
+    return "checked" not in name and name != "screenshot_at"
+
+
+@dataclass(frozen=True)
 class EntityRecord:
     key: str
     type: EntityType
@@ -90,6 +109,8 @@ class EntityRecord:
     properties: dict[str, Any] = field(default_factory=dict)
     # Set by upserts: True when this call created the node.
     created: bool = False
+    # Set by upserts of an existing node: tracked properties whose value changed.
+    changes: tuple[PropertyChange, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -102,6 +123,9 @@ class RelationshipRecord:
     # The endpoints' sensitivities, so callers can decide what to log.
     source_sensitivity: Sensitivity | None = None
     target_sensitivity: Sensitivity | None = None
+    # Set by upserts: the endpoints' types.
+    source_type: EntityType | None = None
+    target_type: EntityType | None = None
 
     @property
     def id(self) -> str:
@@ -163,7 +187,27 @@ def _provenance(props: Mapping[str, Any]) -> Provenance:
     )
 
 
-def _entity(props: Mapping[str, Any], *, created: bool = False) -> EntityRecord:
+def _changes(
+    before: Mapping[str, Any], after: Mapping[str, Any], names: Sequence[str]
+) -> tuple[PropertyChange, ...]:
+    """The tracked properties among ``names`` whose stored value differs between the two."""
+    found: list[PropertyChange] = []
+    for name in sorted(names):
+        if not is_tracked_property(name):
+            continue
+        stored = PROPERTY_PREFIX + name
+        old, new = _native(before.get(stored)), _native(after.get(stored))
+        if old != new:
+            found.append(PropertyChange(name=name, old=old, new=new))
+    return tuple(found)
+
+
+def _entity(
+    props: Mapping[str, Any],
+    *,
+    created: bool = False,
+    changes: tuple[PropertyChange, ...] = (),
+) -> EntityRecord:
     return EntityRecord(
         key=props["key"],
         type=EntityType(props["type"]),
@@ -176,6 +220,7 @@ def _entity(props: Mapping[str, Any], *, created: bool = False) -> EntityRecord:
             if name.startswith(PROPERTY_PREFIX)
         },
         created=created,
+        changes=changes,
     )
 
 
@@ -235,11 +280,12 @@ MERGE (x:Entity {case_id: $case_id, key: $key})
 ON CREATE SET x.type = $type, x.value = $value, x.sensitivity = $sensitivity,"""
     + _NEW_PROVENANCE
     + """
+WITH x, x {.*} AS before
 SET x:$($label)"""
     + _MERGE_PROVENANCE
     + """
 SET x += $properties
-RETURN x {.*} AS node
+RETURN x {.*} AS node, before
 """
 )
 
@@ -360,8 +406,10 @@ class GraphOperations:
 
         The first observation sets the stored value; later ones extend the
         provenance (first/last seen, count, sources, best confidence) and
-        overwrite the properties they carry.
+        overwrite the properties they carry. For an existing node the record
+        lists the tracked properties whose value this changed.
         """
+        properties = entity.stored_properties()
         result = await self._tx.run(
             _UPSERT_ENTITY,
             case_id=_case(case_id),
@@ -370,14 +418,14 @@ class GraphOperations:
             label=label_of(entity.entity_type),
             value=entity.value,
             sensitivity=entity.sensitivity.value,
-            properties={
-                PROPERTY_PREFIX + name: value for name, value in entity.stored_properties().items()
-            },
+            properties={PROPERTY_PREFIX + name: value for name, value in properties.items()},
             **_observation_params(observation),
         )
         record = await result.single(strict=True)
         node = record["node"]
-        return _entity(node, created=node["observation_count"] == 1)
+        created = node["observation_count"] == 1
+        changes = () if created else _changes(record["before"], node, list(properties))
+        return _entity(node, created=created, changes=changes)
 
     async def upsert_relationship(
         self,
@@ -435,6 +483,8 @@ class GraphOperations:
             created=rel["observation_count"] == 1,
             source_sensitivity=sensitivities[0],
             target_sensitivity=sensitivities[1],
+            source_type=EntityType(source["type"]),
+            target_type=EntityType(target["type"]),
         )
 
     async def get_graph(

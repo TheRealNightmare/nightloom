@@ -18,7 +18,7 @@ from nightloom_api.graph.repository import (
     RelationshipNotAllowedError,
 )
 from nightloom_api.infra import graph
-from nightloom_core.entities import EntityType, Sensitivity, build_entity
+from nightloom_core.entities import EntityBase, EntityType, Sensitivity, build_entity
 from nightloom_core.provenance import Observation, manual_observation
 from nightloom_core.relationships import RelationType
 from support import TrackingGraphRepository, graph_test_settings
@@ -353,6 +353,55 @@ async def test_entity_properties_round_trip(graph_repo: TrackingGraphRepository)
         "self_signed": False,
     }
     assert detail.neighbours == 0
+
+
+async def test_merges_report_the_tracked_properties_they_changed(
+    graph_repo: TrackingGraphRepository,
+) -> None:
+    case_id = graph_repo.new_case()
+
+    def domain(**properties: object) -> EntityBase:
+        return build_entity(E.DOMAIN, "example.org", properties)
+
+    first = await graph_repo.upsert_entity(
+        case_id,
+        domain(http_checked_at="2026-11-01T12:00:00Z", https_status=200, registrar="Old Registrar"),
+        manual(T0),
+    )
+    assert first.created and first.changes == ()
+    # Same values, and a new check time only: nothing worth recording.
+    same = await graph_repo.upsert_entity(
+        case_id,
+        domain(http_checked_at="2026-11-02T12:00:00Z", https_status=200),
+        shuttle(T0 + timedelta(1), 0.9),
+    )
+    assert not same.created and same.changes == ()
+    changed = await graph_repo.upsert_entity(
+        case_id,
+        domain(https_status=503, registrar="New Registrar", tls_version="TLSv1.3"),
+        shuttle(T0 + timedelta(2), 0.9),
+    )
+    assert changed.changes == (
+        repository.PropertyChange("https_status", 200, 503),
+        repository.PropertyChange("registrar", "Old Registrar", "New Registrar"),
+        repository.PropertyChange("tls_version", None, "TLSv1.3"),
+    )
+    # Properties a finding leaves out keep their value and are not reported.
+    detail = await graph_repo.get_entity(case_id, "domain:example.org")
+    assert detail is not None
+    assert detail.entity.properties["http_checked_at"] == "2026-11-02T12:00:00Z"
+
+
+async def test_relationship_records_carry_their_ends_types(
+    graph_repo: TrackingGraphRepository,
+) -> None:
+    case_id = graph_repo.new_case()
+    domain = await add(graph_repo, case_id, E.DOMAIN, "example.org")
+    address = await add(graph_repo, case_id, E.IP_ADDRESS, "192.0.2.1")
+    record = await graph_repo.upsert_relationship(
+        case_id, R.RESOLVES_TO, domain.key, address.key, manual(T0)
+    )
+    assert (record.source_type, record.target_type) == (E.DOMAIN, E.IP_ADDRESS)
 
 
 # --- deleting --------------------------------------------------------------------------------
