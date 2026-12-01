@@ -14,6 +14,8 @@ How releases are cut is described in [docs/RELEASING.md](docs/RELEASING.md).
 
 - Change log: every entity and relationship a job or an editor adds, and every property value that changes, is recorded with when it was observed and by which Shuttle (and job) or person. `GET /api/v1/cases/{id}/changes` lists them newest first for a time window, by kind or for one entity, with counts. Deleting an entity deletes its history. When a Shuttle last checked something (`*_checked_at`) is not recorded as a change. Database migration `0015_change_log` adds the table; the history starts with the upgrade.
 
+- Changes tab: the change log in words ("registrar changed example.org from … to …"), grouped by day, for all time, the last 24 hours, 7 or 30 days, or between two dates, with the kinds to show and counts; any member can read it. Click an entity to see only its changes (also linked from the entity's details), and *Show in graph* to select it on the Graph tab (`?entity=<key>`).
+
 ### Fixed
 
 - A case graph with a single entity (or with all its entities on one spot) no longer opens on an empty 2D canvas: the entity is framed in the middle of the free area. A graph too large or too small for the camera's zoom limits is now centered there too, rather than pushed aside.

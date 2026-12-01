@@ -14,6 +14,7 @@ import { isViewMode, MODE_PARAM, storedMode, type ViewMode } from "../graph/mode
 import { useUrlFilters } from "../graph/useUrlFilters";
 import { VIEW_PARAM } from "../graph/viewSnapshot";
 import { useCase } from "./caseContext";
+import { ENTITY_PARAM } from "./changesText";
 import { describeCaseError } from "./errors";
 import { Loading } from "./Feedback";
 import { AddEntityDialog } from "./graph/AddEntityDialog";
@@ -104,6 +105,31 @@ export function GraphTab() {
       { replace: true },
     );
   }, [setParams]);
+  // `?entity=<key>` (from the Changes tab) selects that entity once the graph is
+  // loaded, and is taken out of the URL like a saved view's.
+  const entityLink = params.get(ENTITY_PARAM);
+  const entityFound =
+    entityLink === null || load.kind !== "ready"
+      ? null
+      : load.data.nodes.some((node) => node.id === entityLink);
+  const [linkHandled, setLinkHandled] = useState<string | null>(null);
+  if (entityLink !== null && entityFound !== null && linkHandled !== entityLink) {
+    // Adjusting state while rendering (not in an effect): once per link.
+    setLinkHandled(entityLink);
+    if (entityFound) setFocus({ id: entityLink });
+    else setNotice("That entity is not in the graph any more, or not among what was loaded.");
+  }
+  useEffect(() => {
+    if (entityLink === null || entityFound === null) return;
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete(ENTITY_PARAM);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [entityLink, entityFound, setParams]);
   // 2D or 3D: in the URL (shareable), else the remembered choice.
   const modeParam = params.get(MODE_PARAM);
   const mode: ViewMode = isViewMode(modeParam) ? modeParam : storedMode();

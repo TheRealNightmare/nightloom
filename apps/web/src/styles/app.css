@@ -3593,3 +3593,57 @@ tr[data-active="false"] td:first-child {
     transition: height 160ms ease-out;
   }
 }
+
+/* --- Changes tab ------------------------------------------------------------ */
+
+.changes-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 20px;
+  margin-bottom: 16px;
+}
+
+.changes-filters__kinds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.changes-filters__kinds legend {
+  float: left;
+  margin-right: 4px;
+}
+
+.changes-entity {
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+
+.changes-summary {
+  margin: 0 0 20px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.changes-day {
+  margin-bottom: 20px;
+}
+
+.changes-subject {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.activity__item[data-kind="entity_added"] {
+  border-left-color: var(--brass);
+}
+
+.activity__item[data-kind="property_changed"] {
+  border-left-color: var(--copper);
+}

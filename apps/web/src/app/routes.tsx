@@ -31,6 +31,14 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <Navigate to="graph" replace /> },
           { path: "graph", element: <GraphTab /> },
+          {
+            path: "changes",
+            // Loaded on demand, outside the sign-in bundle.
+            lazy: async () => ({
+              Component: (await import("../cases/ChangesTab")).ChangesTab,
+            }),
+            hydrateFallbackElement: <Splash />,
+          },
           { path: "members", element: <MembersTab /> },
           { path: "activity", element: <ActivityTab /> },
           { path: "settings", element: <SettingsTab /> },

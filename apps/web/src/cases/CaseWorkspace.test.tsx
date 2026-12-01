@@ -121,27 +121,27 @@ describe("what each role sees", () => {
   it("viewer: graph and members only, read-only, no rename", async () => {
     serveCase(api, { role: "viewer" });
     await openCase();
-    expect(tabNames()).toEqual(["Graph", "Members"]);
+    expect(tabNames()).toEqual(["Graph", "Changes", "Members"]);
     expect(screen.queryByRole("button", { name: "Rename" })).not.toBeInTheDocument();
   });
 
   it("editor: adds activity, may rename, no settings", async () => {
     serveCase(api, { role: "editor" });
     await openCase();
-    expect(tabNames()).toEqual(["Graph", "Members", "Activity"]);
+    expect(tabNames()).toEqual(["Graph", "Changes", "Members", "Activity"]);
     expect(screen.getByRole("button", { name: "Rename" })).toBeVisible();
   });
 
   it("owner: every tab", async () => {
     serveCase(api, { role: "owner" });
     await openCase();
-    expect(tabNames()).toEqual(["Graph", "Members", "Activity", "Settings"]);
+    expect(tabNames()).toEqual(["Graph", "Changes", "Members", "Activity", "Settings"]);
   });
 
   it("a global viewer is shown as a case viewer", async () => {
     serveCase(api, { user: VIEWER_USER, role: "viewer" });
     await openCase();
-    expect(tabNames()).toEqual(["Graph", "Members"]);
+    expect(tabNames()).toEqual(["Graph", "Changes", "Members"]);
   });
 
   it.each(["activity", "settings"])(

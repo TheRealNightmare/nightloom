@@ -102,7 +102,7 @@ Decisions (2026-11-30):
 
 - [x] Timeline view (a strip under the graph: entities by first seen per day, week, month or year; choosing bars filters the graph to that time)
 - [x] Change log (what each observation added or changed: entities, relationships, property values; `GET /cases/{id}/changes` by time window, kind or entity)
-- [ ] Change diffs (a *Changes* view in the web app: what changed between two dates, linked to the graph)
+- [x] Change diffs (a *Changes* tab: what changed between two dates or for one entity, linked to the graph)
 - [ ] Scheduled monitoring (beyond the hourly Certificate Transparency watches of 0.3.0)
 - [ ] Keyword watches for Certificate Transparency (certificates for any name containing a word)
 - [ ] Linked map and timeline views
