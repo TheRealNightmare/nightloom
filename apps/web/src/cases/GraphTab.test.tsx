@@ -172,6 +172,32 @@ describe("showing the case graph", () => {
   });
 });
 
+describe("links to an entity", () => {
+  it("selects the entity named in ?entity= and takes it out of the address", async () => {
+    api.on("GET", entityPath(apex.key), () => json({ ...apex, neighbours: 1 }));
+    serveCase(api, { graph: graphOf([apex, www]) });
+    const { router } = renderApp(`${path}/graph?entity=${encodeURIComponent(apex.key)}`);
+    await screen.findByText(/\d+ entit(y|ies), \d+ relationships?/);
+    await waitFor(() => {
+      expect(within(details()).getByRole("heading", { level: 2 })).toHaveTextContent("example.org");
+    });
+    await waitFor(() => {
+      expect(router.state.location.search).not.toContain("entity=");
+    });
+  });
+
+  it("says so when the entity is not in the graph", async () => {
+    serveCase(api, { graph: graphOf([apex, www]) });
+    renderApp(`${path}/graph?entity=${encodeURIComponent("domain:gone.example.org")}`);
+    expect(
+      await screen.findByText(
+        "That entity is not in the graph any more, or not among what was loaded.",
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Case graph" })).toBeVisible();
+  });
+});
+
 describe("2D / 3D", () => {
   it("keeps the mode in the URL (?mode=3d) and remembers it", async () => {
     // jsdom has no WebGL: 3D is chosen, and 2D is shown with a notice.

@@ -1,4 +1,5 @@
 import type { AuditEvent, Case, CaseRole, Member } from "../api/cases";
+import type { Change } from "../api/changes";
 import type { User } from "../api/client";
 import type { ApiEntity, ApiGraph, ApiProvenance, ApiRelationship, Schema } from "../api/graph";
 import type { CtAlert, CtWatch } from "../api/monitoring";
@@ -294,6 +295,29 @@ export function makeCtAlert(overrides: Partial<CtAlert> = {}): CtAlert {
     names_total: 1,
     keys: ["domain:shop.example.org", `certificate:${"c".repeat(64)}`],
     acknowledged_at: null,
+    ...overrides,
+  };
+}
+
+/** A change-log row: an entity added by the DNS Shuttle unless overridden. */
+export function makeChange(overrides: Partial<Change> = {}): Change {
+  return {
+    id: 1,
+    kind: "entity_added",
+    observed_at: "2026-11-30T09:00:00Z",
+    recorded_at: "2026-11-30T09:00:01Z",
+    entity_key: "domain:example.org",
+    entity_type: "domain",
+    sensitivity: "infrastructure",
+    relationship_type: null,
+    target_key: null,
+    target_type: null,
+    property: null,
+    old_value: null,
+    new_value: null,
+    source: "shuttle:dns@1.0.0",
+    job_id: null,
+    actor_id: null,
     ...overrides,
   };
 }

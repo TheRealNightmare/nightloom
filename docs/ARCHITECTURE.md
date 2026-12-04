@@ -60,6 +60,7 @@ The local stack is defined in [`deploy/compose.yaml`](../deploy/compose.yaml) (s
   | `/cases/new` | create a case: purpose, legal basis (+ note), person entities (+ reason), retention, ethics confirmation; checked locally with the server's rules, and the server's `422` messages are shown on their fields |
   | `/cases/:caseId` | redirects to the `graph` tab; the header shows title (renamed inline by editors and owners), status, legal basis, your role and the purpose |
   | `/cases/:caseId/graph` | the case's graph from the API (never demo data): explore it; editors of an open case add entities and relationships by hand, delete entities and run Shuttles on an entity; everyone follows the case's jobs; see [Graph view](#graph-view) |
+  | `/cases/:caseId/changes` | the [change log](#change-log) in words, grouped by UTC day, for any member (loaded on demand): *When* (all time, last 24 hours / 7 / 30 days, or between two dates), the kinds to show and one entity (`?entity=<key>`: its changes and its relationships'), all in the query string; *Load more*; *Show in graph* opens the Graph tab with `?entity=<key>`, which selects that entity once the graph is loaded (or says it is not there) and is taken out of the URL. The entity details panel links to its changes |
   | `/cases/:caseId/members` | members; owners add by email, change roles and remove; anyone can leave |
   | `/cases/:caseId/activity` | the case's audit events with readable labels (owners and editors) |
   | `/cases/:caseId/settings` | purpose, legal basis, person entities, retention (a dialog asks for the change reason where the API needs one), close / reopen / archive, delete by typing the title (owners) |
@@ -1083,6 +1084,7 @@ Every row has the observation's `observed_at` (a replay from the [result cache](
 
 - **Writing.** The entity upsert reads the node's properties before setting the new ones (`WITH x, x {.*} AS before`) and returns the tracked ones that differ (`EntityRecord.changes`). The worker adds the rows in the transaction that holds the case's share lock for that finding, right after the graph write; the graph API in the transaction that records the audit event. Like the audit event, a row can be missing if PostgreSQL fails after Neo4j committed; it never describes a write that did not happen.
 - **Reading.** `GET /cases/{id}/changes` (members): `since` / `until` (ISO 8601 with a time zone; observed in `[since, until)`), `kind` (repeatable), `entity` (a key: its rows and those of its relationships, from either end), `limit` (1–200, default 50) and `cursor` (the previous page's `next_cursor`, keyset on `(observed_at, id)`). Newest first, with `counts` of each kind for the whole window, not just the page.
+- **Showing.** The case's *Changes* tab (see [Web UI](#web-ui)) reads this endpoint.
 - **Forgetting.** Deleting an entity deletes its rows and those of its relationships (the audit log keeps the deletion); deleting a case deletes all of them. Person-related values are kept like the graph's own: case members already see them, and they go when the entity does.
 
 ## AI layer

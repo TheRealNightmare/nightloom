@@ -86,6 +86,9 @@ export function CaseWorkspace() {
         <NavLink to="graph" className="tab">
           Graph
         </NavLink>
+        <NavLink to="changes" className="tab">
+          Changes
+        </NavLink>
         <NavLink to="members" className="tab">
           Members
         </NavLink>
