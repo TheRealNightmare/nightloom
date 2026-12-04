@@ -153,11 +153,29 @@ export function describeEvent(event: AuditEvent, members: readonly Member[] = []
       const name = text(details["profile_name"]) ?? "a profile";
       if (failed) return `tried to run ${name}${failureNote}`;
       const count = typeof details["jobs"] === "number" ? details["jobs"] : null;
-      const verb = details["pivot"] === true ? `started a pivot with ${name}` : `ran ${name}`;
+      const verb =
+        details["pivot"] === true
+          ? `started a pivot with ${name}`
+          : typeof details["schedule"] === "string"
+            ? `ran ${name} on schedule`
+            : `ran ${name}`;
       return count === null ? verb : `${verb} (${String(count)} job${count === 1 ? "" : "s"})`;
     }
     case "scan_run.cancel":
       return "cancelled a profile run";
+    case "scan_schedule.create": {
+      const name = text(details["profile_name"]) ?? "a profile";
+      const every = details["every"] === "weekly" ? "weekly" : "daily";
+      return `scheduled ${name} to run ${every}`;
+    }
+    case "scan_schedule.update": {
+      const name = text(details["profile_name"]) ?? "a profile";
+      return details["enabled"] === false
+        ? `paused the scheduled run of ${name}`
+        : `resumed the scheduled run of ${name}`;
+    }
+    case "scan_schedule.delete":
+      return `removed the scheduled run of ${text(details["profile_name"]) ?? "a profile"}`;
     case "ownership.create":
       return `added ${text(details["domain"]) ?? "a domain"} to verify`;
     case "ownership.delete":

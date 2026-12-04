@@ -425,7 +425,7 @@ def test_reaper_monitor_logs_and_survives_errors(caplog: pytest.LogCaptureFixtur
     caplog.set_level(logging.INFO, logger="nightloom_worker.celery_app")
     reaper = celery_app.Reaper(Settings(env="test"), monitor=monitor)
     assert reaper.monitor() == (1, 2)
-    assert "CT monitoring: 1 alert(s), 2 check(s) queued." in caplog.text
+    assert "Monitoring: 1 alert(s), 2 check(s) or run(s) started." in caplog.text
     assert reaper.monitor() is None
     assert "The CT monitoring sweep failed: OSError." in caplog.text
     assert reaper.monitor() is None  # another worker held the lock

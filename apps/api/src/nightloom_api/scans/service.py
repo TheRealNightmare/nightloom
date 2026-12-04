@@ -193,11 +193,13 @@ async def create_run(
     use_cache: bool,
     pivot: bool = False,
     seeds: Sequence[str] = (),
+    schedule_id: uuid.UUID | None = None,
 ) -> ScanRun:
     """Insert a running run (nothing released yet) and its ``scan_run.create`` event; commits.
 
     With ``pivot`` the run also continues from what it finds (see the module
-    docstring); ``seeds`` are the entities it starts from.
+    docstring); ``seeds`` are the entities it starts from. ``schedule_id``
+    names the schedule that started it, in the audit event.
     """
     if not plan.items:
         raise RunError(
@@ -249,6 +251,7 @@ async def create_run(
             "skipped": dict(sorted(plan.skipped.items())),
             **({} if use_cache else {"fresh": True}),
             **({"pivot": True} if pivot else {}),
+            **({"schedule": str(schedule_id)} if schedule_id is not None else {}),
         },
     )
     await db.commit()

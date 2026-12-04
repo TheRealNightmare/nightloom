@@ -38,7 +38,9 @@ the ``check_ownership`` task; see :mod:`nightloom_worker.ownership`).
 
 The reaper's thread also runs the **CT monitoring sweep** every interval
 (finished checks of watched domains become alerts; due ones get a crt.sh job,
-hourly; see :mod:`nightloom_api.monitoring.service`), under its own lock.
+hourly; see :mod:`nightloom_api.monitoring.service`) and starts due
+**scheduled profile runs** (:mod:`nightloom_api.scans.schedules`), under its
+own lock.
 
 The reaper's thread also purges the **result cache** every
 :data:`PURGE_INTERVAL_SECONDS` (expired entries, then least recently used
@@ -80,6 +82,7 @@ from nightloom_api.jobs.queue import (
 from nightloom_api.logging import configure_logging
 from nightloom_api.monitoring import service as monitoring
 from nightloom_api.ownership import service as ownership
+from nightloom_api.scans import schedules
 from nightloom_api.scans import service as scans
 from nightloom_sdk.meta import MAX_TIMEOUT_SECONDS
 from nightloom_sdk.registry import RegistryError, default_registry
@@ -482,9 +485,11 @@ async def sweep_ownership(settings: Settings) -> int | None:
 
 
 async def sweep_monitoring(settings: Settings) -> tuple[int, int] | None:
-    """Turn finished CT checks into alerts and queue due ones, unless another worker sweeps.
+    """Turn finished CT checks into alerts, queue due ones and start due scheduled runs,
+    unless another worker sweeps.
 
-    Returns (alerts recorded, checks queued), or None when another worker holds the lock.
+    Returns (alerts recorded, checks queued + runs started), or None when another
+    worker holds the lock.
     """
     client = Redis.from_url(
         settings.valkey_url.get_secret_value(),
@@ -498,13 +503,18 @@ async def sweep_monitoring(settings: Settings) -> tuple[int, int] | None:
         if not await lock.acquire():
             return None
         try:
-            return await monitoring.sweep(
-                db_infra.create_sessionmaker(engine),
-                queue,
-                clock.utcnow(),
-                registry=default_registry(),
-                limit=settings.max_active_jobs_per_user,
+            sessionmaker = db_infra.create_sessionmaker(engine)
+            now = clock.utcnow()
+            registry = default_registry()
+            limit = settings.max_active_jobs_per_user
+            alerts, checks = await monitoring.sweep(
+                sessionmaker, queue, now, registry=registry, limit=limit
             )
+            # Scheduled profile runs share the lock: both start work for case owners.
+            started = await schedules.sweep(
+                sessionmaker, queue, now, registry=registry, limit=limit
+            )
+            return alerts, checks + started
         finally:
             try:
                 await lock.release()
@@ -669,7 +679,7 @@ class Reaper(threading.Thread):
             logger.warning("The CT monitoring sweep failed: %s.", type(error).__name__)
             return None
         if result is not None and any(result):
-            logger.info("CT monitoring: %d alert(s), %d check(s) queued.", *result)
+            logger.info("Monitoring: %d alert(s), %d check(s) or run(s) started.", *result)
         return result
 
     def run(self) -> None:
