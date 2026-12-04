@@ -51,6 +51,9 @@ class AuditAction(StrEnum):
     SCAN_PROFILE_DELETE = "scan_profile.delete"
     SCAN_RUN_CREATE = "scan_run.create"
     SCAN_RUN_CANCEL = "scan_run.cancel"
+    SCAN_SCHEDULE_CREATE = "scan_schedule.create"
+    SCAN_SCHEDULE_UPDATE = "scan_schedule.update"
+    SCAN_SCHEDULE_DELETE = "scan_schedule.delete"
     # Ownership verification: owners add and remove domains; the worker checks
     # them (system:ownership-check), revokes ones whose proof disappeared and
     # expires them after 30 days.
@@ -87,6 +90,7 @@ class TargetType(StrEnum):
     VIEW = "view"
     SCAN_PROFILE = "scan_profile"
     SCAN_RUN = "scan_run"
+    SCAN_SCHEDULE = "scan_schedule"
     OWNERSHIP = "ownership"
     CT_WATCH = "ct_watch"
     CT_ALERT = "ct_alert"

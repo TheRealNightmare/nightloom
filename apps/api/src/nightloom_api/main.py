@@ -36,6 +36,7 @@ from nightloom_api.routers import (
     readiness,
     result_cache,
     scans,
+    schedules,
     schema,
     shuttles,
     users,
@@ -106,6 +107,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(monitoring.watches_router, prefix=resolved.api_prefix)
     app.include_router(monitoring.alerts_router, prefix=resolved.api_prefix)
     app.include_router(changes.router, prefix=resolved.api_prefix)
+    app.include_router(schedules.router, prefix=resolved.api_prefix)
     return app
 
 

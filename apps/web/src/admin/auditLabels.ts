@@ -45,6 +45,9 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "scan_profile.delete": "Scan profile deleted",
   "scan_run.create": "Profile run started",
   "scan_run.cancel": "Profile run cancelled",
+  "scan_schedule.create": "Profile run scheduled",
+  "scan_schedule.update": "Scheduled run paused or resumed",
+  "scan_schedule.delete": "Scheduled run removed",
   "ownership.create": "Domain to verify added",
   "ownership.delete": "Verified domain removed",
   "ownership.check": "Domain checked",
@@ -195,6 +198,9 @@ export function describeAuditEvent(event: AuditEvent, users: readonly User[] = [
       return `deleted the scan profile ${text(details["name"]) ?? ""}`.trimEnd();
     case "scan_run.create":
     case "scan_run.cancel":
+    case "scan_schedule.create":
+    case "scan_schedule.update":
+    case "scan_schedule.delete":
     case "ownership.create":
     case "ownership.delete":
     case "ownership.check":

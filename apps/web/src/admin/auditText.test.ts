@@ -164,6 +164,30 @@ describe("describeAuditEvent", () => {
     ],
     [ev("case.update", { fields: ["allow_auto_pivot"] }), "changed auto-pivot setting"],
     [ev("scan_run.cancel", {}, { case_id: "c-1" }), "cancelled a profile run"],
+    [
+      ev(
+        "scan_run.create",
+        { profile_name: "Quick", jobs: 2, schedule: "s-1" },
+        { case_id: "c-1" },
+      ),
+      "ran Quick on schedule (2 jobs)",
+    ],
+    [
+      ev("scan_schedule.create", { profile_name: "Quick", every: "weekly" }, { case_id: "c-1" }),
+      "scheduled Quick to run weekly",
+    ],
+    [
+      ev("scan_schedule.update", { profile_name: "Quick", enabled: false }, { case_id: "c-1" }),
+      "paused the scheduled run of Quick",
+    ],
+    [
+      ev("scan_schedule.update", { profile_name: "Quick", enabled: true }, { case_id: "c-1" }),
+      "resumed the scheduled run of Quick",
+    ],
+    [
+      ev("scan_schedule.delete", { profile_name: "Quick" }, { case_id: "c-1" }),
+      "removed the scheduled run of Quick",
+    ],
     [ev("ownership.create", { domain: "example.org" }), "added example.org to verify"],
     [ev("ownership.delete", { domain: "example.org" }), "removed the verified domain example.org"],
     [ev("ownership.check", { domain: "example.org" }), "verified example.org"],

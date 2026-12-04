@@ -1,4 +1,4 @@
-"""ORM models for scan profiles and scan runs."""
+"""ORM models for scan profiles, scan runs and scheduled runs."""
 
 import uuid
 from datetime import datetime
@@ -118,3 +118,52 @@ class ScanRun(Base):
 
     def __repr__(self) -> str:
         return f"ScanRun(id={self.id!s}, status={self.status})"
+
+
+class ScheduleEvery(StrEnum):
+    DAILY = "daily"
+    WEEKLY = "weekly"
+
+
+class ScanSchedule(Base):
+    """A profile run an owner set to repeat on some entities of a case.
+
+    The worker's sweep starts a run when ``next_run_at`` passes, as a run
+    requested by ``created_by``: their job and run limits apply, and they must
+    still own the case (else ``last_problem``). Runs skip the result cache,
+    so each one sees the sources as they are. Deleted with the case.
+    """
+
+    __tablename__ = "scan_schedules"
+    __table_args__ = (
+        CheckConstraint("every IN ('daily', 'weekly')", name="every"),
+        CheckConstraint("jsonb_array_length(entity_keys) BETWEEN 1 AND 25", name="entity_count"),
+        Index("ix_scan_schedules_case_id_created_at", "case_id", "created_at"),
+        Index("ix_scan_schedules_due", "next_run_at", postgresql_where=text("enabled")),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"))
+    # A built-in profile's slug or a custom profile's UUID, and its name then.
+    profile_id: Mapped[str] = mapped_column(Text)
+    profile_name: Mapped[str] = mapped_column(Text)
+    entity_keys: Mapped[list[str]] = mapped_column(JSONB)
+    every: Mapped[str] = mapped_column(Text)
+    enabled: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, server_default=func.now()
+    )
+    next_run_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # The latest run it started, and when it tried last (started or not).
+    last_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("scan_runs.id", ondelete="SET NULL")
+    )
+    last_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Why the last attempt started no run (see schedules.PROBLEMS); None when it did.
+    last_problem: Mapped[str | None] = mapped_column(Text)
+
+    def __repr__(self) -> str:
+        return f"ScanSchedule(id={self.id!s}, every={self.every})"

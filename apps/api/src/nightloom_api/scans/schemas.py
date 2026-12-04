@@ -7,7 +7,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from nightloom_api.scans.models import ScanRun
+from nightloom_api.scans.models import ScanRun, ScanSchedule, ScheduleEvery
 from nightloom_api.scans.profiles import (
     DESCRIPTION_MAX_LENGTH,
     MAX_SHUTTLES,
@@ -16,6 +16,7 @@ from nightloom_api.scans.profiles import (
     accepted_types,
     missing_shuttles,
 )
+from nightloom_api.scans.schedules import LastRun
 from nightloom_api.scans.service import MAX_RUN_ENTITIES
 from nightloom_core.entities import EntityType
 from nightloom_core.normalize import MAX_KEY_LENGTH
@@ -161,3 +162,89 @@ class RunOut(BaseModel):
 
 class RunPage(BaseModel):
     items: list[RunOut]
+
+
+# --- schedules ---------------------------------------------------------------------------
+
+
+class ScheduleCreate(BaseModel):
+    """Body of ``POST /cases/{id}/scan-schedules``."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    profile_id: Annotated[str, StringConstraints(min_length=1, max_length=64)]
+    entity_keys: list[
+        Annotated[str, StringConstraints(min_length=1, max_length=MAX_KEY_LENGTH)]
+    ] = Field(min_length=1, max_length=MAX_RUN_ENTITIES)
+    every: ScheduleEvery
+
+
+class ScheduleUpdate(BaseModel):
+    """Body of ``PATCH /cases/{id}/scan-schedules/{schedule_id}``: pause or resume."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool
+
+
+class ScheduleChanges(BaseModel):
+    entity_added: int
+    relationship_added: int
+    property_changed: int
+
+
+class ScheduleRun(BaseModel):
+    """The latest run a schedule started, and what its jobs added or changed."""
+
+    id: uuid.UUID
+    status: str
+    created_at: datetime
+    finished_at: datetime | None
+    changes: ScheduleChanges
+
+
+class ScheduleOut(BaseModel):
+    id: uuid.UUID
+    profile_id: str
+    profile_name: str
+    entity_keys: list[str]
+    every: ScheduleEvery
+    enabled: bool
+    created_by: uuid.UUID | None
+    created_at: datetime
+    next_run_at: datetime
+    last_attempt_at: datetime | None
+    # Why the last attempt started no run; null when it did.
+    last_problem: str | None
+    last_run: ScheduleRun | None
+
+    @classmethod
+    def build(cls, row: ScanSchedule, last: LastRun | None) -> "ScheduleOut":
+        return cls(
+            id=row.id,
+            profile_id=row.profile_id,
+            profile_name=row.profile_name,
+            entity_keys=list(row.entity_keys),
+            every=ScheduleEvery(row.every),
+            enabled=row.enabled,
+            created_by=row.created_by,
+            created_at=row.created_at,
+            next_run_at=row.next_run_at,
+            last_attempt_at=row.last_attempt_at,
+            last_problem=row.last_problem,
+            last_run=None
+            if last is None
+            else ScheduleRun(
+                id=last.run.id,
+                status=last.run.status,
+                created_at=last.run.created_at,
+                finished_at=last.run.finished_at,
+                changes=ScheduleChanges(
+                    **{kind.value: count for kind, count in last.changes.items()}
+                ),
+            ),
+        )
+
+
+class ScheduleList(BaseModel):
+    items: list[ScheduleOut]
