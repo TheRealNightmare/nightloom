@@ -93,7 +93,9 @@ Person-related Shuttles are opt-in per case (`allow_person_entities`), declare `
   - [x] 4.8 Username presence: whether a username exists on a curated list of platforms with public profile pages, as low-rated leads (the same name is not proof of the same person)
 - [x] Release v0.4 ([0.4.0](../CHANGELOG.md#040---2026-11-26))
 
-## Next: M5 — Time
+## M5 — Time
+
+Complete (0.5.0).
 
 Decisions (2026-11-30):
 - Time in the graph is what Nightloom already records: each entity's and relationship's first and last sighting. The timeline counts entities by first sighting and sets the existing *seen between* filter, so the graph, the Filters panel, links and saved views all share one time selection.
@@ -106,8 +108,17 @@ Decisions (2026-11-30):
 - [x] Scheduled monitoring (beyond the hourly Certificate Transparency watches of 0.3.0): daily or weekly profile runs by case owners, set from *Run a profile*, managed under *Settings*
 - [x] Keyword watches for Certificate Transparency (certificates for any name containing a word)
 - [x] Linked map and timeline views (a country map under the graph that follows the timeline and filters, and selects in the graph)
+- [x] Release v0.5 ([0.5.0](../CHANGELOG.md#050---2026-12-07))
 
-## M6 — AI analyst
+## Redesign (Warm clay) — done (0.5.0)
+
+A simpler interface in *warm clay*, following Shneiderman's eight golden rules ([Interface rules](ARCHITECTURE.md#web-ui)):
+
+- [x] The clay theme: raised controls and cards, pressed-in fields and wells, in cream and deep umber
+- [x] A shorter graph toolbar (*More* for the tools used less often) and a bar that says what is happening and, at the end, what it found
+- [x] First steps for an empty case, and *What next?* for a selected entity
+
+## Next: M6 — AI analyst
 
 - [ ] AI analyst (bring your own key via LiteLLM, Ollama support)
 - [ ] Agent mode
