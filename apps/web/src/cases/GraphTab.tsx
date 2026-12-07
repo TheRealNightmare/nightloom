@@ -13,6 +13,7 @@ import type { FocusRequest } from "../graph/GraphView";
 import { isViewMode, MODE_PARAM, storedMode, type ViewMode } from "../graph/mode";
 import { useUrlFilters } from "../graph/useUrlFilters";
 import { VIEW_PARAM } from "../graph/viewSnapshot";
+import { createSchedule, type ScheduleEvery } from "../api/schedules";
 import { useCase } from "./caseContext";
 import { ENTITY_PARAM } from "./changesText";
 import { describeCaseError } from "./errors";
@@ -253,6 +254,16 @@ export function GraphTab() {
     },
     [startRun],
   );
+  // Owners of an open case may also repeat a profile run (scheduled monitoring).
+  const canSchedule = can(current.my_role, "manage") && current.status === "open";
+  const scheduleProfile = useMemo(
+    () =>
+      canSchedule
+        ? (profile: ScanProfile, entityKeys: string[], every: ScheduleEvery) =>
+            createSchedule(caseId, { profile_id: profile.id, entity_keys: entityKeys, every })
+        : undefined,
+    [canSchedule, caseId],
+  );
   // Runs a cached job's Shuttle again on the same entity, asking the source.
   const runFresh = useCallback(
     (job: Job) => startJob(job.shuttle_name, job.input_key, { fresh: true }),
@@ -277,7 +288,12 @@ export function GraphTab() {
         }}
       >
         {canEdit && (
-          <RunProfile entities={[entity]} onRun={runProfile} allowPivot={allowAutoPivot} />
+          <RunProfile
+            entities={[entity]}
+            onRun={runProfile}
+            allowPivot={allowAutoPivot}
+            onSchedule={scheduleProfile}
+          />
         )}
         {canEdit && (
           <RunShuttles
@@ -297,15 +313,21 @@ export function GraphTab() {
     allowAutoPivot,
     runShuttle,
     runProfile,
+    scheduleProfile,
   ]);
   const renderSelection = useMemo(
     () =>
       canEdit
         ? (entities: readonly EntityNode[]) => (
-            <RunProfile entities={entities} onRun={runProfile} allowPivot={allowAutoPivot} />
+            <RunProfile
+              entities={entities}
+              onRun={runProfile}
+              allowPivot={allowAutoPivot}
+              onSchedule={scheduleProfile}
+            />
           )
         : undefined,
-    [canEdit, allowAutoPivot, runProfile],
+    [canEdit, allowAutoPivot, runProfile, scheduleProfile],
   );
 
   if (load.kind === "loading") return <Loading label="Loading graph…" />;

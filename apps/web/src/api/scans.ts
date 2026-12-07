@@ -32,6 +32,10 @@ export interface ScanProfile {
 export const RUN_STATUSES = ["running", "finished", "cancelled", "stopped"] as const;
 export type RunStatus = (typeof RUN_STATUSES)[number];
 
+export function isRunStatus(value: unknown): value is RunStatus {
+  return typeof value === "string" && (RUN_STATUSES as readonly string[]).includes(value);
+}
+
 /** Mirrors `RunOut`. */
 export interface ScanRun {
   id: string;
@@ -105,7 +109,7 @@ export function isScanRun(value: unknown): value is ScanRun {
     isString(value["profile_id"]) &&
     isString(value["profile_name"]) &&
     isString(value["status"]) &&
-    (RUN_STATUSES as readonly string[]).includes(value["status"]) &&
+    isRunStatus(value["status"]) &&
     (value["stop_reason"] === null || isString(value["stop_reason"])) &&
     [
       "entities",

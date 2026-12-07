@@ -2,8 +2,10 @@ import { useEffect, useId, useState } from "react";
 
 import { RequestAbortedError } from "../../api/client";
 import { getProfiles, MAX_RUN_ENTITIES, type ScanProfile, type ScanRun } from "../../api/scans";
+import type { ScanSchedule, ScheduleEvery } from "../../api/schedules";
 import type { EntityNode } from "../../domain/entities";
 import { describeCaseError } from "../errors";
+import { entitiesText, EVERY_LABELS, REPEAT_HINT } from "../scheduleText";
 import { USE_RECENT_LABEL } from "./RunShuttles";
 import { describeJobError } from "./jobText";
 import { PIVOT_HINT, PIVOT_INFRASTRUCTURE_HINT, PIVOT_LABEL, runStartedText } from "./runText";
@@ -25,14 +27,19 @@ export interface RunProfileProps {
   onRun: (profile: ScanProfile, entityKeys: string[], options: RunOptions) => Promise<ScanRun>;
   /** Whether the case's owners allow auto-pivot (offers "Pivot from here"). */
   allowPivot?: boolean;
+  /** Owners of an open case: also offers to repeat the run daily or weekly. */
+  onSchedule?:
+    | ((profile: ScanProfile, entityKeys: string[], every: ScheduleEvery) => Promise<ScanSchedule>)
+    | undefined;
 }
 
 /** Choose a scan profile and run its Shuttles on the selected entities. */
-export function RunProfile({ entities, onRun, allowPivot = false }: RunProfileProps) {
+export function RunProfile({ entities, onRun, allowPivot = false, onSchedule }: RunProfileProps) {
   const id = useId();
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [chosen, setChosen] = useState<string | null>(null);
   const [useRecent, setUseRecent] = useState(true);
+  const [repeat, setRepeat] = useState<ScheduleEvery | "once">("once");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [started, setStarted] = useState<string | null>(null);
@@ -63,6 +70,27 @@ export function RunProfile({ entities, onRun, allowPivot = false }: RunProfilePr
   const target =
     entities.length === 1 ? (entities[0]?.label ?? "") : `${String(entities.length)} entities`;
   const infrastructure = entities.every((entity) => entity.sensitivity === "infrastructure");
+  const repeating = onSchedule !== undefined && repeat !== "once";
+
+  const schedule = () => {
+    if (profile === null || onSchedule === undefined || repeat === "once") return;
+    setBusy(true);
+    setError(null);
+    setStarted(null);
+    const keys = entities.map((entity) => entity.id);
+    onSchedule(profile, keys, repeat).then(
+      (created) => {
+        setBusy(false);
+        setStarted(
+          `Scheduled ${created.profile_name} ${EVERY_LABELS[created.every]} on ${entitiesText(created.entity_keys)}; the first run starts within a minute.`,
+        );
+      },
+      (caught: unknown) => {
+        setBusy(false);
+        setError(describeJobError(caught));
+      },
+    );
+  };
 
   const run = (pivot: boolean) => {
     if (profile === null) return;
@@ -136,22 +164,52 @@ export function RunProfile({ entities, onRun, allowPivot = false }: RunProfilePr
               </code>
             ))}
           </p>
-          <div className="shuttle-card__recent">
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                checked={useRecent}
-                aria-describedby={`${id}-recent`}
+          {onSchedule !== undefined && (
+            <div className="field">
+              <label className="field__label" htmlFor={`${id}-repeat`}>
+                Repeat
+              </label>
+              <select
+                id={`${id}-repeat`}
+                className="field__input"
+                value={repeat}
+                aria-describedby={repeat === "once" ? undefined : `${id}-repeat-hint`}
                 onChange={(event) => {
-                  setUseRecent(event.target.checked);
+                  const value = event.target.value;
+                  setRepeat(value === "daily" || value === "weekly" ? value : "once");
+                  setStarted(null);
+                  setError(null);
                 }}
-              />
-              <span>{USE_RECENT_LABEL}</span>
-            </label>
-            <p className="field__hint" id={`${id}-recent`}>
-              {PROFILE_RECENT_HINT}
-            </p>
-          </div>
+              >
+                <option value="once">No, run once now</option>
+                <option value="daily">Every day</option>
+                <option value="weekly">Every week</option>
+              </select>
+              {repeating && (
+                <p className="field__hint" id={`${id}-repeat-hint`}>
+                  {REPEAT_HINT}
+                </p>
+              )}
+            </div>
+          )}
+          {!repeating && (
+            <div className="shuttle-card__recent">
+              <label className="checkbox">
+                <input
+                  type="checkbox"
+                  checked={useRecent}
+                  aria-describedby={`${id}-recent`}
+                  onChange={(event) => {
+                    setUseRecent(event.target.checked);
+                  }}
+                />
+                <span>{USE_RECENT_LABEL}</span>
+              </label>
+              <p className="field__hint" id={`${id}-recent`}>
+                {PROFILE_RECENT_HINT}
+              </p>
+            </div>
+          )}
           {tooMany && (
             <p className="field__hint" id={`${id}-too-many`}>
               {TOO_MANY_ENTITIES_MESSAGE}
@@ -164,12 +222,13 @@ export function RunProfile({ entities, onRun, allowPivot = false }: RunProfilePr
               disabled={busy || tooMany}
               aria-describedby={tooMany ? `${id}-too-many` : undefined}
               onClick={() => {
-                run(false);
+                if (repeating) schedule();
+                else run(false);
               }}
             >
-              {busy ? "Starting…" : `Run on ${target}`}
+              {busy ? "Starting…" : repeating ? `Schedule on ${target}` : `Run on ${target}`}
             </button>
-            {allowPivot && (
+            {allowPivot && !repeating && (
               <button
                 type="button"
                 className="button button--ghost"
@@ -183,14 +242,14 @@ export function RunProfile({ entities, onRun, allowPivot = false }: RunProfilePr
               </button>
             )}
           </div>
-          {allowPivot && (
+          {allowPivot && !repeating && (
             <p className="field__hint" id={`${id}-pivot`}>
               {infrastructure ? PIVOT_HINT : PIVOT_INFRASTRUCTURE_HINT}
             </p>
           )}
           {started !== null && (
             <p className="shuttle-card__started" role="status">
-              {started} Follow it under Jobs.
+              {started} {repeating ? "Manage it under Settings." : "Follow it under Jobs."}
             </p>
           )}
           {error && (

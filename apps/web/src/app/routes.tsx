@@ -10,7 +10,6 @@ import { CaseListPage } from "../cases/CaseListPage";
 import { CaseWorkspace } from "../cases/CaseWorkspace";
 import { GraphTab } from "../cases/GraphTab";
 import { MembersTab } from "../cases/MembersTab";
-import { SettingsTab } from "../cases/SettingsTab";
 import { Splash } from "../components/Splash";
 import { NotFoundPage } from "./NotFoundPage";
 
@@ -41,7 +40,14 @@ export const routes: RouteObject[] = [
           },
           { path: "members", element: <MembersTab /> },
           { path: "activity", element: <ActivityTab /> },
-          { path: "settings", element: <SettingsTab /> },
+          {
+            path: "settings",
+            // Owners only: loaded on demand, outside the sign-in bundle.
+            lazy: async () => ({
+              Component: (await import("../cases/SettingsTab")).SettingsTab,
+            }),
+            hydrateFallbackElement: <Splash />,
+          },
           { path: "*", element: <NotFoundPage embedded /> },
         ],
       },
