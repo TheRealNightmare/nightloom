@@ -5,7 +5,7 @@ import { can } from "../api/cases";
 import { RequestAbortedError } from "../api/client";
 import { DEFAULT_GRAPH_LIMIT, getCaseGraph, getSchema, type Schema } from "../api/graph";
 import type { ScanProfile } from "../api/scans";
-import { isActive, type Job, type ShuttleInfo } from "../api/shuttles";
+import { type Job, type ShuttleInfo } from "../api/shuttles";
 import { TypeSummary, type GraphSummary } from "../components/SidePanel";
 import type { EntityNode, InvestigationGraph } from "../domain/entities";
 import { useAuth } from "../auth/context";
@@ -26,7 +26,8 @@ import { EntityDetails } from "./graph/EntityDetails";
 import { ExportDialog } from "./graph/ExportDialog";
 import { FORMAT_LABELS } from "./graph/exportText";
 import { CertificateAlerts } from "./graph/CertificateAlerts";
-import { JobsPanel, RunningJobChip } from "./graph/JobsPanel";
+import { ActivityBar } from "./graph/ActivityBar";
+import { JobsPanel } from "./graph/JobsPanel";
 import {
   toEntityNode,
   toInvestigationGraph,
@@ -371,67 +372,67 @@ export function GraphTab() {
       {graphSummaryText(data.nodes.length, data.edges.length)}
     </p>
   );
-  const actions = (
-    <div className="button-row case-graph__actions">
+  const jobsButton = (
+    <button
+      type="button"
+      className="button"
+      aria-expanded={jobsOpen}
+      aria-controls="case-jobs"
+      onClick={() => {
+        setJobsOpen((open) => !open);
+      }}
+    >
+      Jobs
+      {jobs.activeCount > 0 && (
+        <span className="count-badge" aria-label={`${String(jobs.activeCount)} active`}>
+          {jobs.activeCount}
+        </span>
+      )}
+    </button>
+  );
+  const addEntityButton = canEdit && (
+    <button
+      type="button"
+      className="button button--primary"
+      onClick={() => {
+        setNotice(null);
+        setDialog({ kind: "add_entity" });
+      }}
+    >
+      Add entity
+    </button>
+  );
+  // Used less often: in the graph toolbar's second row ("More").
+  const moreActions = !empty && (
+    <>
+      {jobsButton}
       <button
         type="button"
         className="button"
-        aria-expanded={jobsOpen}
-        aria-controls="case-jobs"
         onClick={() => {
-          setJobsOpen((open) => !open);
+          setNotice(null);
+          setDialog({ kind: "export" });
         }}
       >
-        Jobs
-        {jobs.activeCount > 0 && (
-          <span className="count-badge" aria-label={`${String(jobs.activeCount)} active`}>
-            {jobs.activeCount}
-          </span>
-        )}
+        Export
       </button>
-      {!empty && (
+      {canEdit && (
         <button
           type="button"
           className="button"
+          disabled={data.nodes.length < 2}
+          title={data.nodes.length < 2 ? "Add at least two entities first." : undefined}
           onClick={() => {
             setNotice(null);
-            setDialog({ kind: "export" });
+            setDialog({ kind: "add_relationship" });
           }}
         >
-          Export
+          Add relationship
         </button>
       )}
-      {canEdit && !empty && (
-        <>
-          <button
-            type="button"
-            className="button"
-            disabled={data.nodes.length < 2}
-            title={data.nodes.length < 2 ? "Add at least two entities first." : undefined}
-            onClick={() => {
-              setNotice(null);
-              setDialog({ kind: "add_relationship" });
-            }}
-          >
-            Add relationship
-          </button>
-          <button
-            type="button"
-            className="button button--primary"
-            onClick={() => {
-              setNotice(null);
-              setDialog({ kind: "add_entity" });
-            }}
-          >
-            Add entity
-          </button>
-        </>
-      )}
-    </div>
+    </>
   );
   const canCancel = can(current.my_role, "run_shuttles");
-  // Newest first: the chip over the graph shows the latest job still under way.
-  const running = jobs.jobs.find(isActive);
 
   return (
     <section className="case-graph" aria-label="Case graph">
@@ -439,7 +440,7 @@ export function GraphTab() {
       {empty && (
         <div className="case-graph__bar">
           {summaryText}
-          {actions}
+          <div className="button-row case-graph__actions">{jobsButton}</div>
         </div>
       )}
       {reason !== null && <p className="case-graph__readonly">{reason}</p>}
@@ -455,6 +456,17 @@ export function GraphTab() {
           {notice}
         </p>
       )}
+      <ActivityBar
+        jobs={jobs.jobs}
+        runs={runs.runs}
+        canCancel={canCancel}
+        onCancel={jobs.cancel}
+        jobsOpen={jobsOpen}
+        onToggleJobs={() => {
+          setJobsOpen((open) => !open);
+        }}
+        changesHref={`/cases/${encodeURIComponent(caseId)}/changes?range=24h`}
+      />
       <CertificateAlerts
         caseId={caseId}
         canAcknowledge={canCancel}
@@ -524,23 +536,12 @@ export function GraphTab() {
             toolbar={
               <>
                 {summaryText}
-                {actions}
+                {addEntityButton && (
+                  <div className="button-row case-graph__actions">{addEntityButton}</div>
+                )}
               </>
             }
-            {...(running
-              ? {
-                  overlay: (
-                    <RunningJobChip
-                      job={running}
-                      canCancel={canCancel}
-                      onCancel={jobs.cancel}
-                      onOpen={() => {
-                        setJobsOpen(true);
-                      }}
-                    />
-                  ),
-                }
-              : {})}
+            moreTools={moreActions}
           />
         </Suspense>
       )}

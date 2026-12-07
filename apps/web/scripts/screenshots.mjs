@@ -618,6 +618,7 @@ try {
 
   const jobs = await open("dark", `/cases/${demoId}/graph`);
   await graphReady(jobs);
+  await jobs.getByRole("button", { name: "More", exact: true }).click();
   await jobs.getByRole("button", { name: "Jobs" }).click();
   await jobs.getByRole("list", { name: "Job history" }).waitFor();
   await jobs.getByRole("listitem", { name: `${PROFILE.name} on 3 entities` }).waitFor();

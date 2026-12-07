@@ -4,6 +4,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useId,
   useImperativeHandle,
   useLayoutEffect,
   useMemo,
@@ -65,10 +66,12 @@ import { applyPins } from "./pins";
 import {
   storedMinimap,
   storedMap,
+  storedMore,
   storedTimeline,
   storedWheelSetting,
   storeMinimap,
   storeMap,
+  storeMore,
   storeTimeline,
   storeWheelSetting,
   type MinimapPreference,
@@ -154,6 +157,8 @@ export interface GraphViewProps {
   renderSelection?: (entities: readonly EntityNode[]) => ReactNode;
   /** Extra content at the end of the toolbar (e.g. a summary and the case's actions). */
   toolbar?: ReactNode;
+  /** Tools used less often, shown in the toolbar's second row under "More" (after View). */
+  moreTools?: ReactNode;
   /** Shown over the canvas's top-right corner (e.g. the running job). */
   overlay?: ReactNode;
   /** Applied once the node exists in the graph. */
@@ -213,6 +218,7 @@ export function GraphView({
   renderEntity,
   renderSelection,
   toolbar,
+  moreTools,
   overlay,
   focus = null,
   onSelectionChange,
@@ -293,6 +299,12 @@ export function GraphView({
   const toggleTimeline = useCallback((open: boolean) => {
     setTimelineOpen(open);
     storeTimeline(open);
+  }, []);
+  const [moreOpen, setMoreOpen] = useState(storedMore);
+  const moreId = useId();
+  const toggleMore = useCallback((open: boolean) => {
+    setMoreOpen(open);
+    storeMore(open);
   }, []);
   const [mapOpen, setMapOpen] = useState(storedMap);
   const toggleMap = useCallback((open: boolean) => {
@@ -840,28 +852,52 @@ export function GraphView({
           </button>
           <ViewModeSwitch mode={mode} onChange={switchMode} />
           {show3d && <DepthSwitch depth={depth} onChange={setDepth} />}
-          <ViewMenu
-            minimap={minimapShown}
-            onMinimapChange={(shown) => {
-              const next = shown ? "on" : "off";
-              setMinimapPreference(next);
-              storeMinimap(next);
-            }}
-            wheel={wheel}
-            onWheelChange={(setting) => {
-              setWheel(setting);
-              storeWheelSetting(setting);
-            }}
-            pinnedCount={pinStore.size}
-            onUnpinAll={() => {
-              setConfirmUnpinAll(true);
-            }}
-          />
           {savedViews !== undefined && (
             <SavedViewContext value={savedViewControls}>{savedViews}</SavedViewContext>
           )}
+          <button
+            type="button"
+            className="button"
+            aria-expanded={moreOpen}
+            aria-controls={moreId}
+            onClick={() => {
+              toggleMore(!moreOpen);
+            }}
+          >
+            More
+            <span aria-hidden="true" className="graph-toolbar__caret">
+              ▾
+            </span>
+          </button>
           {toolbar}
         </div>
+        {moreOpen && (
+          <div
+            id={moreId}
+            className="graph-toolbar graph-toolbar--more"
+            role="group"
+            aria-label="More tools"
+          >
+            <ViewMenu
+              minimap={minimapShown}
+              onMinimapChange={(shown) => {
+                const next = shown ? "on" : "off";
+                setMinimapPreference(next);
+                storeMinimap(next);
+              }}
+              wheel={wheel}
+              onWheelChange={(setting) => {
+                setWheel(setting);
+                storeWheelSetting(setting);
+              }}
+              pinnedCount={pinStore.size}
+              onUnpinAll={() => {
+                setConfirmUnpinAll(true);
+              }}
+            />
+            {moreTools}
+          </div>
+        )}
         <div className="stage__canvas" ref={stageRef}>
           {(!show3d || webgl === "lost") && (
             <GraphCanvas

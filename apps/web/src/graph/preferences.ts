@@ -9,6 +9,7 @@ export const WHEEL_STORAGE_KEY = "nightloom.graph.wheel";
 export const MINIMAP_STORAGE_KEY = "nightloom.graph.minimap";
 export const TIMELINE_STORAGE_KEY = "nightloom.graph.timeline";
 export const MAP_STORAGE_KEY = "nightloom.graph.map";
+export const MORE_STORAGE_KEY = "nightloom.graph.more";
 
 /** "auto": shown above MINIMAP_DEFAULT_THRESHOLD visible entities. */
 export type MinimapPreference = "auto" | "on" | "off";
@@ -54,6 +55,15 @@ export function storedTimeline(): boolean {
 
 export function storeTimeline(open: boolean): void {
   write(TIMELINE_STORAGE_KEY, open ? "on" : "off");
+}
+
+/** Whether the toolbar's second row ("More") is open (closed by default). */
+export function storedMore(): boolean {
+  return read(MORE_STORAGE_KEY) === "on";
+}
+
+export function storeMore(open: boolean): void {
+  write(MORE_STORAGE_KEY, open ? "on" : "off");
 }
 
 /** Whether the map is open under the graph (closed by default). */

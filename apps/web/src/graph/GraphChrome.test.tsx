@@ -2,7 +2,7 @@
  * The chrome around the graph canvas: zoom buttons, the 2D / 3D switch,
  * and the canvas following the light/dark theme (colors only).
  */
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -16,6 +16,7 @@ import { ThemeToggle } from "../theme/ThemeToggle";
 import type { NightloomGraph } from "./buildGraph";
 import { NO_WEBGL } from "./GraphView";
 import { MODE_STORAGE_KEY } from "./mode";
+import { MORE_STORAGE_KEY } from "./preferences";
 
 vi.mock("sigma", () => import("../test/sigmaMock"));
 
@@ -43,6 +44,25 @@ afterEach(() => {
 });
 
 describe("graph chrome", () => {
+  it("keeps the toolbar short: less used tools wait under More, which is remembered", async () => {
+    await renderDemo();
+    const more = screen.getByRole("button", { name: "More" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: "View" })).toBeNull();
+    for (const name of ["Filters", "Timeline", "Map"]) {
+      expect(screen.getByRole("button", { name })).toBeVisible();
+    }
+    await userEvent.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    const row = screen.getByRole("group", { name: "More tools" });
+    expect(more).toHaveAttribute("aria-controls", row.id);
+    expect(within(row).getByRole("button", { name: "View" })).toBeVisible();
+    expect(window.localStorage.getItem(MORE_STORAGE_KEY)).toBe("on");
+    await userEvent.click(more);
+    expect(screen.queryByRole("group", { name: "More tools" })).toBeNull();
+    expect(window.localStorage.getItem(MORE_STORAGE_KEY)).toBe("off");
+  });
+
   it("zooms in, out, rotates and goes back to the whole graph, unrotated", async () => {
     const { sigma } = await renderDemo();
     const zoom = screen.getByRole("group", { name: "Zoom and rotation" });

@@ -20,6 +20,7 @@ import { MODE_STORAGE_KEY } from "../graph/mode";
 import { GRAPH_EMPTY_HINT, GRAPH_EMPTY_MESSAGE } from "./GraphTab";
 import { PERSON_ENTITIES_MESSAGE, PERSON_TYPES_DISABLED_HINT } from "./graph/AddEntityDialog";
 import { PERSON_RELATIONSHIP_MESSAGE } from "./graph/AddRelationshipDialog";
+import { MORE_STORAGE_KEY } from "../graph/preferences";
 
 vi.mock("sigma", () => import("../test/sigmaMock"));
 
@@ -56,6 +57,8 @@ beforeEach(() => {
   api = new FakeApi().install();
   document.cookie = "nightloom_csrf=csrf-token";
   resetSchemaCache();
+  // The toolbar's second row ("More") holds Jobs, Export and Add relationship.
+  window.localStorage.setItem(MORE_STORAGE_KEY, "on");
 });
 
 afterEach(() => {
