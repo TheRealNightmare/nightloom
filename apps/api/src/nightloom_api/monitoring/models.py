@@ -28,16 +28,21 @@ def _now() -> datetime:
 class CtWatch(Base):
     """A domain whose new certificates a case wants to hear about.
 
-    One per domain and case; deleted with the case. Every hour the worker
-    queues a crt.sh job for it (requested by ``created_by``, without the
-    result cache) and turns the certificates and names that job added to the
-    graph into a :class:`CtAlert`. The first check only records what exists
+    One per domain, kind and case; deleted with the case. A ``domain`` watch
+    hears about certificates for the domain and its subdomains; a ``keyword``
+    watch about other domains whose certificates name its keyword (``example``
+    for example.org), once a day with the ``crtsh-keyword`` Shuttle. Every hour
+    (domain) or day (keyword) the worker queues a crt.sh job for it
+    (requested by ``created_by``, without the result cache) and turns the
+    certificates and names that job added to the graph into a
+    :class:`CtAlert`. The first check only records what exists
     (``baseline_at``): everything would be new.
     """
 
     __tablename__ = "ct_watches"
     __table_args__ = (
-        UniqueConstraint("case_id", "domain", name="uq_ct_watches_case_domain"),
+        UniqueConstraint("case_id", "domain", "kind", name="uq_ct_watches_case_domain_kind"),
+        CheckConstraint("kind IN ('domain', 'keyword')", name="kind"),
         Index("ix_ct_watches_next_check_at", "next_check_at"),
     )
 
@@ -46,6 +51,7 @@ class CtWatch(Base):
         ForeignKey("cases.id", ondelete="CASCADE"), index=True
     )
     domain: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text, default="domain", server_default=text("'domain'"))
     # Whose job limit the checks count against, and in whose name they run.
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
@@ -101,6 +107,8 @@ class CtAlert(Base):
     )
     job_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"))
     domain: Mapped[str] = mapped_column(Text)
+    # The watch's kind: new certificates and names (domain), or lookalike domains (keyword).
+    kind: Mapped[str] = mapped_column(Text, default="domain", server_default=text("'domain'"))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, server_default=func.now()
     )

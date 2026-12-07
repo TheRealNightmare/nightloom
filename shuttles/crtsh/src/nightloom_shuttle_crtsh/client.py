@@ -121,12 +121,21 @@ class CrtShClient:
             return response
         raise SourceUnavailableError(failure)
 
-    async def search(self, query: str, *, exclude_expired: bool = False) -> list[Any]:
-        """The JSON rows crt.sh returns for ``query`` (``example.org`` or ``%.example.org``)."""
+    async def search(
+        self,
+        query: str,
+        *,
+        exclude_expired: bool = False,
+        request_timeout: httpx.Timeout = SEARCH_TIMEOUT,
+    ) -> list[Any]:
+        """The JSON rows crt.sh returns for ``query``.
+
+        ``example.org``, ``%.example.org`` or a pattern (``%word%``, slow).
+        """
         params = {"q": query, "output": "json"}
         if exclude_expired:
             params["exclude"] = "expired"
-        response = await self._get(params, request_timeout=SEARCH_TIMEOUT, retries=RETRIES)
+        response = await self._get(params, request_timeout=request_timeout, retries=RETRIES)
         if not response.content.strip():
             return []  # crt.sh sometimes answers an empty body for no results
         try:

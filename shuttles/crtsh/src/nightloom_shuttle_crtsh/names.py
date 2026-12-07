@@ -63,8 +63,8 @@ def in_scope(name: str, scope: str) -> bool:
     return name == scope or name.endswith(f".{scope}")
 
 
-def classify(raw: str, scope: str) -> Name | DropReason:
-    """Keep ``raw`` as a :class:`Name` under ``scope`` (a normalized domain), or say why not."""
+def parse_name(raw: str) -> Name | DropReason:
+    """``raw`` as a normalized :class:`Name` (whatever domain it is under), or why not."""
     text = raw.strip()
     if "@" in text:
         return DropReason.EMAIL
@@ -81,9 +81,23 @@ def classify(raw: str, scope: str) -> Name | DropReason:
         return DropReason.INVALID
     if "*" in name:  # a wildcard anywhere else is not a name
         return DropReason.INVALID
-    if not in_scope(name, scope):
-        return DropReason.OUT_OF_SCOPE
     return Name(value=name, wildcard=wildcard)
+
+
+def normalize_name(raw: str) -> str | DropReason:
+    """``raw`` normalized without its wildcard label, or why it is not a name."""
+    parsed = parse_name(raw)
+    return parsed if isinstance(parsed, DropReason) else parsed.value
+
+
+def classify(raw: str, scope: str) -> Name | DropReason:
+    """Keep ``raw`` as a :class:`Name` under ``scope`` (a normalized domain), or say why not."""
+    parsed = parse_name(raw)
+    if isinstance(parsed, DropReason):
+        return parsed
+    if not in_scope(parsed.value, scope):
+        return DropReason.OUT_OF_SCOPE
+    return parsed
 
 
 __all__ = [
@@ -94,4 +108,6 @@ __all__ = [
     "Name",
     "classify",
     "in_scope",
+    "normalize_name",
+    "parse_name",
 ]

@@ -1,4 +1,4 @@
-import { newThings } from "./certificateText";
+import { newLookalikes, newThings } from "./certificateText";
 import type { AuditEvent, CaseRole, CaseStatus, LegalBasis, Member } from "../api/cases";
 
 export const ETHICS_DOC_URL = "https://github.com/TheRealNightmare/nightloom/blob/main/ETHICS.md";
@@ -189,11 +189,19 @@ export function describeEvent(event: AuditEvent, members: readonly Member[] = []
     case "ownership.expire":
       return `let the verification of ${text(details["domain"]) ?? "a domain"} expire`;
     case "ct_watch.create":
-      return `started watching ${text(details["domain"]) ?? "a domain"} for new certificates`;
-    case "ct_watch.delete":
-      return `stopped watching ${text(details["domain"]) ?? "a domain"} for new certificates`;
+    case "ct_watch.delete": {
+      const verb = event.action === "ct_watch.create" ? "started" : "stopped";
+      const domain = text(details["domain"]) ?? "a domain";
+      return details["kind"] === "keyword"
+        ? `${verb} watching certificates for lookalikes of ${domain}`
+        : `${verb} watching ${domain} for new certificates`;
+    }
     case "ct_alert.create": {
       const domain = text(details["domain"]) ?? "a domain";
+      if (details["kind"] === "keyword") {
+        const names = typeof details["names"] === "number" ? details["names"] : 0;
+        return `found ${newLookalikes(names)} of ${domain}`;
+      }
       const certificates =
         typeof details["certificates"] === "number" ? details["certificates"] : 0;
       const names = typeof details["names"] === "number" ? details["names"] : 0;

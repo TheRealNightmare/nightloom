@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { RequestAbortedError } from "../../api/client";
 import { acknowledgeCtAlerts, listCtAlerts, type CtAlert } from "../../api/monitoring";
-import { newThings } from "../certificateText";
+import { newLookalikes, newThings } from "../certificateText";
 import { describeCaseError } from "../errors";
 import { RelativeTime } from "../RelativeTime";
 
@@ -93,7 +93,10 @@ export function CertificateAlerts({
         {alerts.map((alert) => (
           <li key={alert.id} className="ct-alert" aria-label={`Alert for ${alert.domain}`}>
             <p className="ct-alert__text">
-              <strong>{alert.domain}</strong>: {newThings(alert.certificates, alert.names_total)}{" "}
+              <strong>{alert.domain}</strong>:{" "}
+              {alert.kind === "keyword"
+                ? newLookalikes(alert.names_total)
+                : newThings(alert.certificates, alert.names_total)}{" "}
               <span className="job__meta">
                 (<RelativeTime iso={alert.created_at} />)
               </span>

@@ -68,10 +68,12 @@ async def list_watches(access: Readable, db: DbSession) -> WatchList:
 async def create_watch(
     body: WatchCreate, access: OwnerLocked, db: DbSession, graph: Graph
 ) -> WatchOut:
-    """Watch a Domain of the graph for new certificates (owners, open case).
+    """Watch a Domain of the graph for new certificates, or for lookalikes (owners, open case).
 
-    Checked at once (the baseline: no alert) and then every hour, as a crt.sh
-    job requested by you. At most 20 per case.
+    Checked at once (the baseline: no alert) and then every hour (``kind:
+    domain``, crt.sh) or every day (``kind: keyword``, lookalike domains whose
+    certificates name its keyword, crtsh-keyword), as a job requested by you.
+    At most 20 per case.
     """
     await ensure_open(db, access)
     try:
@@ -98,6 +100,7 @@ async def create_watch(
             user_id=access.user.id,
             actor=access.actor,
             now=clock.utcnow(),
+            kind=body.kind,
         )
         await db.commit()
     except service.MonitoringError as error:

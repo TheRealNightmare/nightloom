@@ -43,10 +43,34 @@ describe("certificate monitoring", () => {
     await userEvent.type(within(section).getByLabelText("Domain to watch"), " example.org ");
     await userEvent.click(within(section).getByRole("button", { name: "Watch domain" }));
     const sent = api.callsTo("POST", url).at(-1)?.init.body as string;
-    expect(JSON.parse(sent)).toEqual({ domain: "example.org" });
+    expect(JSON.parse(sent)).toEqual({ domain: "example.org", kind: "domain" });
     const item = await within(section).findByRole("listitem", { name: "example.org" });
     expect(within(item).getByText("Starting")).toBeVisible();
     expect(within(item).getByText("First check within a minute.")).toBeVisible();
+  });
+
+  it("watches a domain's name for lookalikes", async () => {
+    const created = makeCtWatch({
+      kind: "keyword",
+      keyword: "example",
+      checked_at: "2026-11-23T05:00:00Z",
+    });
+    api.on("POST", url, () => json(created, 201));
+    const section = await openSettings();
+    await userEvent.type(within(section).getByLabelText("Domain to watch"), "example.org");
+    await userEvent.selectOptions(
+      within(section).getByLabelText("Watch for"),
+      "Lookalike domains in certificates (every day)",
+    );
+    await userEvent.click(within(section).getByRole("button", { name: "Watch domain" }));
+    const sent = api.callsTo("POST", url).at(-1)?.init.body as string;
+    expect(JSON.parse(sent)).toEqual({ domain: "example.org", kind: "keyword" });
+    const item = await within(section).findByRole("listitem", { name: "example.org lookalikes" });
+    expect(within(item).getByText("lookalikes, daily")).toBeVisible();
+    expect(item).toHaveTextContent("contain \u201cexample\u201d");
+    expect(
+      within(item).getByRole("button", { name: "Stop watching example.org lookalikes" }),
+    ).toBeVisible();
   });
 
   it("shows the API's refusal", async () => {

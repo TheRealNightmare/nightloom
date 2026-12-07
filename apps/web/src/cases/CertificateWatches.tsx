@@ -8,9 +8,16 @@ import {
   listCtWatches,
   removeCtWatch,
   type CtWatch,
+  type CtWatchKind,
 } from "../api/monitoring";
 import { Modal } from "../components/Modal";
-import { CT_NOT_IN_GRAPH_HINT, CT_WATCHES_HINT, watchStatus } from "./certificateText";
+import {
+  CT_KIND_LABELS,
+  CT_NOT_IN_GRAPH_HINT,
+  CT_WATCHES_HINT,
+  watchName,
+  watchStatus,
+} from "./certificateText";
 import { describeCaseError } from "./errors";
 import { LoadError } from "./Feedback";
 import { RelativeTime } from "./RelativeTime";
@@ -33,6 +40,7 @@ export function CertificateWatches({ value }: { value: Case }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [domain, setDomain] = useState("");
+  const [kind, setKind] = useState<CtWatchKind>("domain");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<CtWatch | null>(null);
@@ -40,7 +48,9 @@ export function CertificateWatches({ value }: { value: Case }) {
   const merge = useCallback((next: CtWatch) => {
     setItems((current) => {
       const others = (current ?? []).filter((item) => item.id !== next.id);
-      return [...others, next].sort((a, b) => a.domain.localeCompare(b.domain));
+      return [...others, next].sort(
+        (a, b) => a.domain.localeCompare(b.domain) || a.kind.localeCompare(b.kind),
+      );
     });
   }, []);
 
@@ -83,7 +93,7 @@ export function CertificateWatches({ value }: { value: Case }) {
     setPending(true);
     setError(null);
     try {
-      merge(await addCtWatch(value.id, domain.trim()));
+      merge(await addCtWatch(value.id, domain.trim(), kind));
       setDomain("");
     } catch (caught) {
       setError(describeCaseError(caught));
@@ -147,6 +157,22 @@ export function CertificateWatches({ value }: { value: Case }) {
               {CT_NOT_IN_GRAPH_HINT}
             </p>
           </div>
+          <div className="field">
+            <label className="field__label" htmlFor={`${id}-kind`}>
+              Watch for
+            </label>
+            <select
+              id={`${id}-kind`}
+              className="field__input"
+              value={kind}
+              onChange={(event) => {
+                setKind(event.target.value === "keyword" ? "keyword" : "domain");
+              }}
+            >
+              <option value="domain">{CT_KIND_LABELS.domain}</option>
+              <option value="keyword">{CT_KIND_LABELS.keyword}</option>
+            </select>
+          </div>
           <div className="button-row">
             <button type="submit" className="button" disabled={pending}>
               {pending ? "Adding…" : "Watch domain"}
@@ -173,10 +199,12 @@ export function CertificateWatches({ value }: { value: Case }) {
         <ul className="verification__list" aria-label="Watched domains">
           {items.map((item) => {
             const state = badge(item);
+            const name = watchName(item);
             return (
-              <li key={item.id} className="verification" aria-label={item.domain}>
+              <li key={item.id} className="verification" aria-label={name}>
                 <div className="verification__head">
                   <strong className="verification__domain">{item.domain}</strong>
+                  {item.kind === "keyword" && <span className="job__meta">lookalikes, daily</span>}
                   <span className="job-status" data-status={state.status}>
                     {state.label}
                   </span>
@@ -196,7 +224,7 @@ export function CertificateWatches({ value }: { value: Case }) {
                       type="button"
                       className="button button--small"
                       disabled={item.checking}
-                      aria-label={`Check ${item.domain} now`}
+                      aria-label={`Check ${name} now`}
                       onClick={() => {
                         void check(item);
                       }}
@@ -207,7 +235,7 @@ export function CertificateWatches({ value }: { value: Case }) {
                   <button
                     type="button"
                     className="button button--ghost button--small"
-                    aria-label={`Stop watching ${item.domain}`}
+                    aria-label={`Stop watching ${name}`}
                     onClick={() => {
                       setRemoving(item);
                     }}
@@ -222,8 +250,8 @@ export function CertificateWatches({ value }: { value: Case }) {
       )}
       {removing !== null && (
         <Modal
-          title={`Stop watching ${removing.domain}?`}
-          description="No more hourly checks. Its alerts and what it found stay in the case."
+          title={`Stop watching ${watchName(removing)}?`}
+          description={`No more ${removing.kind === "keyword" ? "daily" : "hourly"} checks. Its alerts and what it found stay in the case.`}
           onClose={() => {
             setRemoving(null);
           }}

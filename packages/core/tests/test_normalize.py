@@ -801,3 +801,16 @@ def test_secret_exposures() -> None:
 def test_invalid_secret_exposures(value: str) -> None:
     with pytest.raises(n.NormalizationError):
         n.normalize(E.SECRET_EXPOSURE, value)
+
+
+def test_lookalike_keyword() -> None:
+    from nightloom_core.normalize import lookalike_keyword
+
+    assert lookalike_keyword("www.example.co.uk") == "example"
+    assert lookalike_keyword("example.org") == "example"
+    assert lookalike_keyword("a-b-c.net") == "a-b-c"
+    # Too short, internationalized, a suffix, or not a domain: nothing to search for.
+    assert lookalike_keyword("abc.com") is None
+    assert lookalike_keyword("xn--bcher-kva.de") is None
+    assert lookalike_keyword("co.uk") is None
+    assert lookalike_keyword("not a domain") is None

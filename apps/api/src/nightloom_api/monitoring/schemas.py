@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from nightloom_api.monitoring import service
 from nightloom_api.monitoring.models import CtAlert, CtWatch
+from nightloom_core.normalize import lookalike_keyword
 
 
 class WatchCreate(BaseModel):
@@ -14,11 +15,16 @@ class WatchCreate(BaseModel):
 
     # A Domain in the case's graph; its subdomains are covered too.
     domain: str = Field(min_length=1, max_length=300)
+    # domain: its new certificates, hourly; keyword: lookalike domains, daily.
+    kind: service.WatchKind = service.WatchKind.DOMAIN
 
 
 class WatchOut(BaseModel):
     id: uuid.UUID
     domain: str
+    kind: service.WatchKind
+    # What a keyword watch searches for; null for a domain watch.
+    keyword: str | None
     created_at: datetime
     # A check is queued or running.
     checking: bool
@@ -36,6 +42,10 @@ class WatchOut(BaseModel):
         return cls(
             id=row.id,
             domain=row.domain,
+            kind=service.WatchKind(row.kind),
+            keyword=lookalike_keyword(row.domain)
+            if row.kind == service.WatchKind.KEYWORD
+            else None,
             created_at=row.created_at,
             checking=row.pending_job_id is not None,
             checked_at=row.checked_at,
@@ -54,6 +64,8 @@ class WatchList(BaseModel):
 class AlertOut(BaseModel):
     id: uuid.UUID
     domain: str
+    # domain: new certificates and names; keyword: new lookalike domains.
+    kind: service.WatchKind
     created_at: datetime
     job_id: uuid.UUID | None
     certificates: int
@@ -69,6 +81,7 @@ class AlertOut(BaseModel):
         return cls(
             id=row.id,
             domain=row.domain,
+            kind=service.WatchKind(row.kind),
             created_at=row.created_at,
             job_id=row.job_id,
             certificates=row.certificates,

@@ -38,6 +38,14 @@ describe("certificate alerts", () => {
           certificates: 2,
         }),
         makeCtAlert({ id: "a-2", domain: "example.net", certificates: 0 }),
+        makeCtAlert({
+          id: "a-3",
+          domain: "example.com",
+          kind: "keyword",
+          certificates: 3,
+          names: ["example-login.net", "myexample.shop"],
+          names_total: 2,
+        }),
       ],
     });
     const first = within(section).getByRole("listitem", { name: "Alert for example.org" });
@@ -47,7 +55,10 @@ describe("certificate alerts", () => {
     );
     const second = within(section).getByRole("listitem", { name: "Alert for example.net" });
     expect(second).toHaveTextContent("1 new name");
-    expect(within(section).getByRole("button", { name: "Mark all 2 seen" })).toBeVisible();
+    const third = within(section).getByRole("listitem", { name: "Alert for example.com" });
+    expect(third).toHaveTextContent("2 new lookalike domains");
+    expect(third).toHaveTextContent("example-login.net, myexample.shop");
+    expect(within(section).getByRole("button", { name: "Mark all 3 seen" })).toBeVisible();
   });
 
   it("marks one or all seen", async () => {

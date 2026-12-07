@@ -149,6 +149,7 @@ def test_built_in_shuttles_cache_lifetimes() -> None:
         "dns": hour,
         "reverse-dns": hour,
         "crtsh": day,
+        "crtsh-keyword": day,
         "ripestat": day,
         "internetdb": day,
         "rdap": 7 * day,

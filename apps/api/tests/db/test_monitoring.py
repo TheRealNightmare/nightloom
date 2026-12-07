@@ -66,7 +66,28 @@ class CrtSh(Shuttle):
         yield
 
 
-REGISTRY = ShuttleRegistry([CrtSh])
+class CrtShKeyword(Shuttle):
+    meta = ShuttleMeta.model_validate(
+        {
+            "name": "crtsh-keyword",
+            "version": "1.0.0",
+            "title": "Test crt.sh keyword",
+            "description": "Stands in for the crt.sh keyword Shuttle.",
+            "input_types": {EntityType.DOMAIN},
+            "output_entity_types": {EntityType.DOMAIN},
+            "output_relationship_types": {RelationType.LOOKALIKE_OF},
+            "sensitivity": Sensitivity.INFRASTRUCTURE,
+            "network": False,
+            "timeout_seconds": 300,
+        }
+    )
+
+    async def run(self, ctx: ShuttleContext, entity: EntityInput) -> AsyncIterator[Finding]:
+        return
+        yield
+
+
+REGISTRY = ShuttleRegistry([CrtSh, CrtShKeyword])
 
 
 class FakeGraph:
@@ -99,10 +120,12 @@ class World:
     def in_graph(self, domain: str) -> None:
         self.graph.keys.add((self.case_id, f"domain:{domain}"))
 
-    async def watch(self, domain: str = "example.org") -> dict[str, Any]:
+    async def watch(self, domain: str = "example.org", kind: str = "domain") -> dict[str, Any]:
         self.in_graph(domain.strip().lower())
         owner = self.clients["owner"]
-        response = await owner.post(self.url, json={"domain": domain}, headers=csrf(owner))
+        response = await owner.post(
+            self.url, json={"domain": domain, "kind": kind}, headers=csrf(owner)
+        )
         assert response.status_code == 201, response.text
         body: dict[str, Any] = response.json()
         return body
@@ -200,7 +223,7 @@ async def test_owners_watch_a_domain_of_the_graph(world: World) -> None:
     assert listed.status_code == 200
     assert [item["domain"] for item in listed.json()["items"]] == ["example.org"]
     [event] = await world.events("ct_watch.create")
-    assert event.details == {"domain": "example.org"}
+    assert event.details == {"domain": "example.org", "kind": "domain"}
     assert event.case_id == world.case_id
 
 
@@ -242,7 +265,7 @@ async def test_removing_keeps_the_alerts(world: World) -> None:
     alerts = await owner.get(world.alerts_url)
     assert [item["certificates"] for item in alerts.json()["items"]] == [1]
     [event] = await world.events("ct_watch.delete")
-    assert event.details == {"domain": "example.org"}
+    assert event.details == {"domain": "example.org", "kind": "domain"}
 
 
 # --- the sweep ---------------------------------------------------------------------------
@@ -316,6 +339,65 @@ async def test_the_first_check_is_the_baseline_and_later_news_is_an_alert(world:
     third = (await world.jobs())[-1]
     await world.finish(third.id)
     assert await world.sweep(later + service.CHECK_EVERY) == (0, 0)
+
+
+async def test_a_keyword_watch_looks_for_lookalikes_once_a_day(world: World) -> None:
+    domain = await world.watch()
+    body = await world.watch(kind="keyword")
+    # A domain may have a watch of each kind, but only one of each.
+    assert (body["kind"], body["keyword"], domain["kind"], domain["keyword"]) == (
+        "keyword",
+        "example",
+        "domain",
+        None,
+    )
+    owner = world.clients["owner"]
+    again = await owner.post(
+        world.url, json={"domain": "example.org", "kind": "keyword"}, headers=csrf(owner)
+    )
+    assert again.status_code == 409
+    now = clock.utcnow()
+    assert await world.sweep(now) == (0, 2)
+    jobs = {job.shuttle_name: job for job in await world.jobs()}
+    assert set(jobs) == {"crtsh", "crtsh-keyword"}
+    assert jobs["crtsh-keyword"].input_key == "domain:example.org"
+    assert jobs["crtsh-keyword"].use_cache is False
+    row = await world.row(body["id"])
+    assert row.next_check_at == now + service.CHECK_EVERY_KEYWORD
+    await world.finish(jobs["crtsh-keyword"].id, new=["domain:example-old.com"])
+    await world.finish(jobs["crtsh"].id)
+    # The first check is the baseline for each watch.
+    assert await world.sweep(now) == (0, 0)
+    # An hour later only the domain watch is due.
+    assert await world.sweep(now + service.CHECK_EVERY) == (0, 1)
+    tomorrow = now + service.CHECK_EVERY_KEYWORD
+    await world.finish((await world.jobs())[-1].id)
+    assert await world.sweep(tomorrow) == (0, 2)
+    latest = next(
+        job for job in reversed(await world.jobs()) if job.shuttle_name == "crtsh-keyword"
+    )
+    await world.finish(latest.id, new=["domain:example-login.com", "domain:example.org"])
+    alerts, _queued = await world.sweep(tomorrow)
+    assert alerts == 1
+    [alert] = (await world.clients["viewer"].get(world.alerts_url)).json()["items"]
+    assert (alert["kind"], alert["names"], alert["certificates"]) == (
+        "keyword",
+        ["example-login.com"],
+        0,
+    )
+    [event] = await world.events("ct_alert.create")
+    assert event.details is not None
+    assert event.details["kind"] == "keyword"
+
+
+async def test_a_short_name_cannot_be_watched_by_keyword(world: World) -> None:
+    world.in_graph("abc.com")
+    owner = world.clients["owner"]
+    response = await owner.post(
+        world.url, json={"domain": "abc.com", "kind": "keyword"}, headers=csrf(owner)
+    )
+    assert response.status_code == 422
+    assert "too short" in response.json()["detail"]
 
 
 async def test_editors_mark_alerts_seen(world: World) -> None:

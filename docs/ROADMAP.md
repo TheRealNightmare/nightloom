@@ -104,7 +104,7 @@ Decisions (2026-11-30):
 - [x] Change log (what each observation added or changed: entities, relationships, property values; `GET /cases/{id}/changes` by time window, kind or entity)
 - [x] Change diffs (a *Changes* tab: what changed between two dates or for one entity, linked to the graph)
 - [x] Scheduled monitoring (beyond the hourly Certificate Transparency watches of 0.3.0): daily or weekly profile runs by case owners, set from *Run a profile*, managed under *Settings*
-- [ ] Keyword watches for Certificate Transparency (certificates for any name containing a word)
+- [x] Keyword watches for Certificate Transparency (certificates for any name containing a word)
 - [ ] Linked map and timeline views
 
 ## M6 — AI analyst
