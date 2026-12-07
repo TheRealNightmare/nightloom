@@ -92,3 +92,10 @@ export async function newCase(page: Page, title: string): Promise<string> {
   });
   return id;
 }
+
+/** Opens the graph toolbar's second row ("More": View, Jobs, Export, Add relationship). */
+export async function openMoreTools(page: Page): Promise<void> {
+  const more = page.getByRole("button", { name: "More", exact: true });
+  if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
+  await expect(page.getByRole("group", { name: "More tools" })).toBeVisible();
+}

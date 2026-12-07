@@ -26,6 +26,7 @@ import { NO_PROFILES_MESSAGE, PROFILE_RECENT_HINT } from "./graph/RunProfile";
 import { REPEAT_HINT } from "./scheduleText";
 import { PIVOT_HINT, PIVOT_INFRASTRUCTURE_HINT } from "./graph/runText";
 import { JOB_POLL_MS } from "./graph/useCaseJobs";
+import { MORE_STORAGE_KEY } from "../graph/preferences";
 
 vi.mock("sigma", () => import("../test/sigmaMock"));
 
@@ -41,6 +42,8 @@ beforeEach(() => {
   api = new FakeApi().install();
   document.cookie = "nightloom_csrf=csrf-token";
   resetSchemaCache();
+  // The toolbar's second row ("More") holds Jobs, Export and Add relationship.
+  window.localStorage.setItem(MORE_STORAGE_KEY, "on");
 });
 
 afterEach(() => {
@@ -103,7 +106,7 @@ describe("Run a profile", () => {
 
     await userEvent.click(within(section).getByRole("button", { name: "Run on example.org" }));
     expect(await within(section).findByRole("status")).toHaveTextContent(
-      "Queued 3 jobs. Follow it under Jobs.",
+      "Queued 3 jobs. Its progress shows above the graph.",
     );
     expect(runsBody()).toEqual({ profile_id: "quick-domain-recon", entity_keys: [apex.key] });
     // The Jobs panel opens with the run.

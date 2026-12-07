@@ -157,7 +157,7 @@ function ShuttleCard({
         </button>
         {started && (
           <span className="shuttle-card__started" role="status">
-            Queued. Follow it under Jobs.
+            Queued. Its progress shows above the graph.
           </span>
         )}
       </div>

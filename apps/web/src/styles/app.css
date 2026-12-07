@@ -1791,6 +1791,26 @@ select.field__input {
   margin-left: auto;
 }
 
+/* As tall as a button, so the toolbar is the same height with or without the case's actions. */
+.graph-toolbar .case-graph__summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height);
+}
+
+/* The toolbar's second row: tools used less often, under "More". */
+.graph-toolbar:has(+ .graph-toolbar--more) {
+  border-bottom: 0;
+}
+
+.graph-toolbar--more {
+  padding-top: 0;
+}
+
+.graph-toolbar__caret {
+  font-size: 12px;
+}
+
 .view-mode .segmented__option {
   min-height: 32px;
   font-family: var(--font-mono);
@@ -2403,60 +2423,6 @@ select.field__input {
 }
 
 /* The running job, over the canvas. */
-.job-chip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  padding: 2px 2px 2px 12px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-}
-
-.job-chip__dot {
-  width: 8px;
-  height: 8px;
-  border: 2px solid var(--brass);
-  border-radius: 50%;
-}
-
-.job-chip[data-status="running"] .job-chip__dot {
-  background: var(--brass);
-  animation: job-pulse 1.6s ease-in-out infinite;
-}
-
-.job-chip__label {
-  padding: 0;
-  background: none;
-  border: 0;
-  color: var(--text);
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.job-chip__input {
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 400;
-}
-
-.job-chip__timer {
-  color: var(--brass-text);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
-.job-chip__error {
-  flex-basis: 100%;
-  padding: 0 0 6px;
-  color: var(--danger);
-  font-size: 13px;
-}
-
 /* Filters panel, over the canvas's right edge. */
 .graph-filters {
   position: absolute;
@@ -3224,6 +3190,55 @@ button.admiralty__code {
   }
 }
 
+/* --- Activity bar (what is happening in a case) ---------------------------- */
+
+.activity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 14px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+}
+
+.activity__dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  background: var(--ok);
+  border-radius: 50%;
+}
+
+.activity__dot--busy {
+  background: var(--brass);
+  animation: job-pulse 1.6s ease-in-out infinite;
+}
+
+.activity__text {
+  flex: 1;
+  min-width: min(260px, 100%);
+  margin: 0;
+}
+
+.activity__detail {
+  color: var(--muted);
+}
+
+.activity__progress {
+  width: 160px;
+  height: 10px;
+  accent-color: var(--brass);
+}
+
+.activity__error {
+  flex-basis: 100%;
+  color: var(--danger);
+  font-size: 14px;
+}
+
 /* --- Admin pages --------------------------------------------------------- */
 
 .user-status {
@@ -3429,7 +3444,7 @@ tr[data-active="false"] td:first-child {
   .splash .logo-mark,
   .splash__status,
   .job-status[data-status="running"],
-  .job-chip[data-status="running"] .job-chip__dot {
+  .activity__dot--busy {
     animation: none;
   }
 }

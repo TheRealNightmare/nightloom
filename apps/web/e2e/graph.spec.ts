@@ -1,6 +1,7 @@
 import path from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
+import { openMoreTools } from "./support";
 
 // The account is created by `make e2e` from these variables; never hard-code
 // real credentials here.
@@ -37,6 +38,7 @@ async function addEntity(page: Page, type: string, value: string) {
 }
 
 async function addRelationship(page: Page, from: string, to: string, relation: string) {
+  await openMoreTools(page);
   await page.getByRole("button", { name: "Add relationship" }).click();
   const dialog = page.getByRole("dialog", { name: "Add relationship" });
   for (const [label, value] of [

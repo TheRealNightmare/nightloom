@@ -24,6 +24,8 @@ How releases are cut is described in [docs/RELEASING.md](docs/RELEASING.md).
 
 ### Changed
 
+- A simpler graph toolbar: search, *Filters*, *Timeline*, *Map*, 2D/3D, *Views*, *More* and *Add entity*. *More* opens a second row with the tools used less often (*View*, *Jobs*, *Export*, *Add relationship*); whether it is open is remembered in the browser.
+- A bar above the case graph says what is happening in plain words (*Looking up example.org with dns.*, a profile run's progress with a progress bar), with *Details* and *Cancel*, and once everything has finished, what it found (*Done: 2 lookups added 5 entities and 7 relationships.*) with *See what changed* and *Dismiss*. It replaces the running-job chip over the graph. Messages after starting a Shuttle or a profile now point to it.
 - New look, *warm clay*: soft cream (light) or deep umber (dark) clay surfaces with the brass accent. Buttons, cards, menus, dialogs and the open tab are raised; fields, toggles, the tab tray and the graph's stage are pressed in. Cases in the list and the sections of a case's tabs are cards. Rounder corners. The app icon, favicon and browser theme colors follow the new background. Text and controls still meet WCAG AA contrast in both themes.
 
 ### Fixed

@@ -249,7 +249,8 @@ export function RunProfile({ entities, onRun, allowPivot = false, onSchedule }: 
           )}
           {started !== null && (
             <p className="shuttle-card__started" role="status">
-              {started} {repeating ? "Manage it under Settings." : "Follow it under Jobs."}
+              {started}{" "}
+              {repeating ? "Manage it under Settings." : "Its progress shows above the graph."}
             </p>
           )}
           {error && (

@@ -70,7 +70,10 @@ describe("routing", () => {
     renderApp("/nowhere");
     expect(await screen.findByRole("heading", { name: "Page not found" })).toBeVisible();
     expect(screen.getByText("/nowhere")).toBeVisible();
-    expect(document.title).toBe("Page not found · Nightloom");
+    // The page before (another test's) may still be settling its own title.
+    await waitFor(() => {
+      expect(document.title).toBe("Page not found · Nightloom");
+    });
     await userEvent.click(screen.getByRole("link", { name: "Go to cases" }));
     expect(await screen.findByRole("heading", { name: "Cases", level: 1 })).toBeVisible();
   });

@@ -252,8 +252,7 @@
 .graph-minimap,
 .filter-status,
 .layout-status,
-.saved-views__toast,
-.job-chip {
+.saved-views__toast {
   border-color: transparent;
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-raised-sm);
@@ -304,4 +303,9 @@
 
 .switch__track {
   box-shadow: var(--shadow-pressed);
+}
+
+.activity {
+  border-color: transparent;
+  box-shadow: var(--shadow-raised);
 }

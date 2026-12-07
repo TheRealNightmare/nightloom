@@ -30,6 +30,7 @@ import {
 } from "./graph/jobText";
 import { NO_SHUTTLES_MESSAGE, USAGE_NOTE_LABEL, USE_RECENT_LABEL } from "./graph/RunShuttles";
 import { JOB_POLL_MS } from "./graph/useCaseJobs";
+import { MORE_STORAGE_KEY } from "../graph/preferences";
 
 vi.mock("sigma", () => import("../test/sigmaMock"));
 
@@ -66,6 +67,8 @@ beforeEach(() => {
   api = new FakeApi().install();
   document.cookie = "nightloom_csrf=csrf-token";
   resetSchemaCache();
+  // The toolbar's second row ("More") holds Jobs, Export and Add relationship.
+  window.localStorage.setItem(MORE_STORAGE_KEY, "on");
 });
 
 afterEach(() => {
@@ -247,7 +250,9 @@ describe("jobs", () => {
 
     const card = await within(details()).findByRole("listitem", { name: "DNS records" });
     await user.click(within(card).getByRole("button", { name: "Run DNS records" }));
-    expect(await within(card).findByText(/Queued\. Follow it under Jobs/)).toBeVisible();
+    expect(
+      await within(card).findByText(/Queued\. Its progress shows above the graph/),
+    ).toBeVisible();
     expect(JSON.parse(api.callsTo("POST", `${path}/jobs`)[0]?.init.body as string)).toEqual({
       shuttle: "dns",
       entity_key: apex.key,
@@ -255,6 +260,8 @@ describe("jobs", () => {
 
     // The Jobs panel opens with the new job; the toggle counts active jobs.
     expect(within(jobRow()).getByText("Queued")).toBeVisible();
+    const bar = () => screen.getByRole("region", { name: /What (is happening|happened)/ });
+    expect(bar()).toHaveTextContent("Waiting to look up example.org with dns.");
     expect(screen.getByRole("button", { name: /Jobs/ })).toHaveTextContent("Jobs1");
     expect(screen.getByLabelText("1 active")).toBeVisible();
 
@@ -262,6 +269,7 @@ describe("jobs", () => {
     await poll();
     expect(within(jobRow()).getByText("Running")).toBeVisible();
     expect(within(jobRow()).getByTestId("job-elapsed")).toHaveTextContent(/^Running for /);
+    expect(bar()).toHaveTextContent("Looking up example.org with dns.");
 
     // On success the graph is loaded again and the touched entities pulse.
     api.on("GET", `${path}/graph?limit=2000`, () => json(AFTER));
@@ -275,6 +283,13 @@ describe("jobs", () => {
       expect(FakeSigma.latest().nodeView(ip.key)).toMatchObject({ highlighted: true });
     });
     expect(screen.queryByLabelText("1 active")).toBeNull();
+    // The bar says what the lookups found, until dismissed.
+    expect(bar()).toHaveAccessibleName("What happened");
+    expect(bar()).toHaveTextContent("Done: 1 lookup added 2 entities and 2 relationships.");
+    expect(within(bar()).getByRole("link", { name: "See what changed" })).toHaveAttribute(
+      "href",
+      `${path}/changes?range=24h`,
+    );
 
     // Polling stops once nothing is active, and the highlight fades.
     const polls = api.callsTo("GET", `${path}/jobs/${queued.id}`).length;
@@ -413,24 +428,29 @@ describe("jobs", () => {
     expect(within(jobRow()).queryByRole("button", { name: "Cancel" })).toBeNull();
   });
 
-  it("shows the running job over the graph, with its timer and Cancel", async () => {
+  it("says what runs above the graph, with Details and Cancel", async () => {
     const cancelling = { ...running, cancel_requested: true };
     api.on("GET", `${path}/jobs/${running.id}`, () => json(cancelling));
     api.on("POST", `${path}/jobs/${running.id}/cancel`, () => json(cancelling));
-    await openGraph({ jobs: [running, succeeded] });
-    const chip = await screen.findByRole("button", { name: "Running: dns on example.org" });
-    expect(chip).toBeVisible();
-    expect(chip.parentElement).toHaveTextContent(/\d+ (s|min)/);
+    await openGraph({ jobs: [running] });
+    const bar = await screen.findByRole("region", { name: "What is happening" });
+    expect(bar).toHaveTextContent("Looking up example.org with dns.");
 
-    // The label opens the Jobs panel; Cancel names what it cancels.
-    await userEvent.click(chip);
+    // Details opens the Jobs panel; Cancel names what it cancels.
+    await userEvent.click(within(bar).getByRole("button", { name: "Details" }));
     expect(jobsPanel()).toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: "Cancel dns on example.org" }));
+    expect(within(bar).getByRole("button", { name: "Hide details" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    await userEvent.click(within(bar).getByRole("button", { name: "Cancel dns on example.org" }));
     expect(api.callsTo("POST", `${path}/jobs/${running.id}/cancel`)).toHaveLength(1);
-    expect(await screen.findByRole("button", { name: "Cancel dns on example.org" })).toBeDisabled();
+    expect(
+      await within(bar).findByRole("button", { name: "Cancel dns on example.org" }),
+    ).toBeDisabled();
   });
 
-  it("shows a refused cancel on the running-job chip", async () => {
+  it("shows a refused cancel in the bar", async () => {
     api.on("POST", `${path}/jobs/${running.id}/cancel`, () =>
       json({ detail: "This job has already finished." }, 409),
     );
@@ -439,11 +459,14 @@ describe("jobs", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("This job has already finished.");
   });
 
-  it("shows no running-job chip without an active job, and no Cancel for viewers", async () => {
+  it("shows no bar while nothing runs, and no Cancel for viewers", async () => {
+    await openGraph({ jobs: [succeeded] });
+    expect(screen.queryByRole("region", { name: /What (is happening|happened)/ })).toBeNull();
+  });
+
+  it("gives viewers the bar without Cancel", async () => {
     await openGraph({ role: "viewer", jobs: [running] });
-    expect(
-      await screen.findByRole("button", { name: "Running: dns on example.org" }),
-    ).toBeVisible();
+    expect(await screen.findByRole("region", { name: "What is happening" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Cancel dns on example.org" })).toBeNull();
   });
 

@@ -17,6 +17,7 @@ import { clearCookies, FakeApi, json } from "../test/fakeApi";
 import { renderApp } from "../test/renderApp";
 import { FakeSigma, waitForSigma } from "../test/sigmaMock";
 import { REDACTION_NOTE } from "./graph/exportText";
+import { MORE_STORAGE_KEY } from "../graph/preferences";
 
 vi.mock("sigma", () => import("../test/sigmaMock"));
 
@@ -56,6 +57,8 @@ beforeEach(() => {
   api = new FakeApi().install();
   document.cookie = "nightloom_csrf=csrf-token";
   resetSchemaCache();
+  // The toolbar's second row ("More") holds Jobs, Export and Add relationship.
+  window.localStorage.setItem(MORE_STORAGE_KEY, "on");
 });
 
 afterEach(() => {

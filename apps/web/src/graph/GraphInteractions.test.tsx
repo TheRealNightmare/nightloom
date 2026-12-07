@@ -17,7 +17,7 @@ import type { NightloomGraph } from "./buildGraph";
 import { GraphView } from "./GraphView";
 import { PAN_STEP_PX } from "./keyboard";
 import type { Positions } from "./pins";
-import { WHEEL_STORAGE_KEY } from "./preferences";
+import { MORE_STORAGE_KEY, WHEEL_STORAGE_KEY } from "./preferences";
 import type { LayoutPersistence } from "./usePins";
 
 vi.mock("sigma", () => import("../test/sigmaMock"));
@@ -64,6 +64,8 @@ const ctrlClick = () => sigmaEvent({ x: 0, y: 0 }, new MouseEvent("click", { ctr
 
 beforeEach(() => {
   window.localStorage.clear();
+  // The toolbar's second row ("More") holds the View menu.
+  window.localStorage.setItem(MORE_STORAGE_KEY, "on");
 });
 
 afterEach(() => {
