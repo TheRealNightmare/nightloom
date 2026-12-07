@@ -309,3 +309,26 @@
   border-color: transparent;
   box-shadow: var(--shadow-raised);
 }
+
+.first-steps__step,
+.first-steps__form {
+  border-color: transparent;
+  box-shadow: var(--shadow-raised);
+}
+
+.first-steps__number {
+  box-shadow: var(--shadow-raised-sm);
+}
+
+/* The kinds: a pressed-in choice, the chosen one raised. */
+.first-steps__kind {
+  background: var(--well);
+  border-color: transparent;
+  box-shadow: var(--shadow-pressed);
+}
+
+.first-steps__kind[aria-pressed="true"] {
+  box-shadow:
+    var(--shadow-raised-sm),
+    0 0 0 2px var(--brass);
+}

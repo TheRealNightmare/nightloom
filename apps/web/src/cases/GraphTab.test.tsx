@@ -17,7 +17,7 @@ import { renderApp } from "../test/renderApp";
 import { FakeSigma, spreadNodes, waitForSigma } from "../test/sigmaMock";
 import { NO_WEBGL } from "../graph/GraphView";
 import { MODE_STORAGE_KEY } from "../graph/mode";
-import { GRAPH_EMPTY_HINT, GRAPH_EMPTY_MESSAGE } from "./GraphTab";
+import { FIRST_STEPS_INTRO, FIRST_STEPS_TITLE } from "./graph/FirstSteps";
 import { PERSON_ENTITIES_MESSAGE, PERSON_TYPES_DISABLED_HINT } from "./graph/AddEntityDialog";
 import { PERSON_RELATIONSHIP_MESSAGE } from "./graph/AddRelationshipDialog";
 import { MORE_STORAGE_KEY } from "../graph/preferences";
@@ -94,11 +94,15 @@ function bodyOf(method: string, url: string): unknown {
 }
 
 describe("empty graph", () => {
-  it("invites editors to add the first entity and mentions Shuttles", async () => {
+  it("shows editors the first steps and a box to start from", async () => {
     await openGraph({ role: "editor" });
-    expect(screen.getByRole("heading", { name: GRAPH_EMPTY_MESSAGE })).toBeVisible();
-    expect(screen.getByText(GRAPH_EMPTY_HINT)).toHaveTextContent("Shuttles");
-    expect(screen.getByRole("button", { name: "Add your first entity" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: FIRST_STEPS_TITLE })).toBeVisible();
+    expect(screen.getByText(FIRST_STEPS_INTRO)).toBeVisible();
+    expect(
+      within(screen.getByRole("list", { name: "First steps" })).getAllByRole("listitem"),
+    ).toHaveLength(3);
+    expect(screen.getByLabelText("What do you want to look into?")).toBeVisible();
+    expect(screen.getByRole("button", { name: "More types…" })).toBeVisible();
     expect(screen.queryByTestId("graph-canvas")).not.toBeInTheDocument();
     expect(screen.queryByText("Demo data")).not.toBeInTheDocument();
     expect(summary()).toHaveTextContent("0 entities, 0 relationships");
@@ -106,7 +110,8 @@ describe("empty graph", () => {
 
   it("shows viewers no edit controls, with the reason", async () => {
     await openGraph({ role: "viewer" });
-    expect(screen.getByRole("heading", { name: GRAPH_EMPTY_MESSAGE })).toBeVisible();
+    expect(screen.getByRole("heading", { name: FIRST_STEPS_TITLE })).toBeVisible();
+    expect(screen.queryByRole("form", { name: "Start the case" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Add/ })).not.toBeInTheDocument();
     expect(screen.getByText(/You have view access to this case/)).toBeVisible();
   });
@@ -249,7 +254,7 @@ describe("adding entities", () => {
     api.on("POST", `${path}/entities`, () => json(created, 201));
     api.on("GET", entityPath(created.key), () => json({ ...created, neighbours: 0 }));
     await openGraph();
-    await userEvent.click(screen.getByRole("button", { name: "Add your first entity" }));
+    await userEvent.click(screen.getByRole("button", { name: "More types…" }));
 
     const dialog = screen.getByRole("dialog", { name: "Add entity" });
     expect(within(dialog).getByRole("combobox", { name: "Type" })).toHaveFocus();
@@ -320,7 +325,7 @@ describe("adding entities", () => {
 
   it("requires a value before calling the API", async () => {
     await openGraph({ role: "editor" });
-    await userEvent.click(screen.getByRole("button", { name: "Add your first entity" }));
+    await userEvent.click(screen.getByRole("button", { name: "More types…" }));
     await userEvent.click(screen.getByRole("button", { name: "Add entity" }));
     expect(screen.getByText("Enter a value.")).toBeVisible();
     expect(api.callsTo("POST", `${path}/entities`)).toHaveLength(0);
@@ -331,7 +336,7 @@ describe("adding entities", () => {
       json({ detail: "A domain name needs at least two labels (e.g. example.org)." }, 422),
     );
     await openGraph();
-    await userEvent.click(screen.getByRole("button", { name: "Add your first entity" }));
+    await userEvent.click(screen.getByRole("button", { name: "More types…" }));
     const dialog = screen.getByRole("dialog", { name: "Add entity" });
     const value = within(dialog).getByRole("textbox", { name: "Value" });
     await userEvent.type(value, "localhost");
@@ -353,7 +358,7 @@ describe("adding entities", () => {
       ),
     );
     await openGraph({ overrides: { allow_person_entities: true } });
-    await userEvent.click(screen.getByRole("button", { name: "Add your first entity" }));
+    await userEvent.click(screen.getByRole("button", { name: "More types…" }));
     const dialog = screen.getByRole("dialog", { name: "Add entity" });
     await userEvent.selectOptions(within(dialog).getByRole("combobox", { name: "Type" }), "phone");
     await userEvent.type(within(dialog).getByRole("textbox", { name: "Value" }), "020 7946 0958");
@@ -370,7 +375,7 @@ describe("adding entities", () => {
 
   it("checks the phone region locally", async () => {
     await openGraph({ overrides: { allow_person_entities: true } });
-    await userEvent.click(screen.getByRole("button", { name: "Add your first entity" }));
+    await userEvent.click(screen.getByRole("button", { name: "More types…" }));
     const dialog = screen.getByRole("dialog", { name: "Add entity" });
     await userEvent.selectOptions(within(dialog).getByRole("combobox", { name: "Type" }), "phone");
     await userEvent.type(within(dialog).getByRole("textbox", { name: "Value" }), "020 7946 0958");
@@ -382,7 +387,7 @@ describe("adding entities", () => {
 
   it("disables person-related types, with the reason, when the case does not allow them", async () => {
     await openGraph();
-    await userEvent.click(screen.getByRole("button", { name: "Add your first entity" }));
+    await userEvent.click(screen.getByRole("button", { name: "More types…" }));
     const type = screen.getByRole("combobox", { name: "Type" });
     const email = within(type).getByRole("option", { name: /^Email/ });
     expect(email).toBeDisabled();
@@ -398,7 +403,7 @@ describe("adding entities", () => {
 
   it("offers person-related types when the case allows them", async () => {
     await openGraph({ overrides: { allow_person_entities: true } });
-    await userEvent.click(screen.getByRole("button", { name: "Add your first entity" }));
+    await userEvent.click(screen.getByRole("button", { name: "More types…" }));
     const type = screen.getByRole("combobox", { name: "Type" });
     expect(within(type).getByRole("option", { name: "Email" })).toBeEnabled();
     expect(screen.queryByText(PERSON_TYPES_DISABLED_HINT)).not.toBeInTheDocument();
@@ -411,7 +416,7 @@ describe("adding entities", () => {
   ])("shows a %s answer in the form", async (status, body, message) => {
     api.on("POST", `${path}/entities`, () => json(body, status));
     await openGraph({ overrides: { allow_person_entities: true } });
-    await userEvent.click(screen.getByRole("button", { name: "Add your first entity" }));
+    await userEvent.click(screen.getByRole("button", { name: "More types…" }));
     const dialog = screen.getByRole("dialog", { name: "Add entity" });
     await userEvent.selectOptions(within(dialog).getByRole("combobox", { name: "Type" }), "email");
     await userEvent.type(within(dialog).getByRole("textbox", { name: "Value" }), "a@example.org");
@@ -422,7 +427,7 @@ describe("adding entities", () => {
   it("explains a 403 for a non-person type as a permission problem", async () => {
     api.on("POST", `${path}/entities`, () => json({ detail: "x" }, 403));
     await openGraph();
-    await userEvent.click(screen.getByRole("button", { name: "Add your first entity" }));
+    await userEvent.click(screen.getByRole("button", { name: "More types…" }));
     const dialog = screen.getByRole("dialog", { name: "Add entity" });
     await userEvent.type(within(dialog).getByRole("textbox", { name: "Value" }), "example.org");
     await userEvent.click(within(dialog).getByRole("button", { name: "Add entity" }));

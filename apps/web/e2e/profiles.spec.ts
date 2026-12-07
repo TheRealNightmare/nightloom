@@ -50,7 +50,7 @@ test("an admin adds a scan profile, runs it on a domain and pivots from it", asy
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("switch", { name: "Allow auto-pivot" })).toBeChecked();
   await page.goto(`${caseUrl}/graph`);
-  await page.getByRole("button", { name: "Add your first entity" }).click();
+  await page.getByRole("button", { name: "More types…" }).click();
   const add = page.getByRole("dialog", { name: "Add entity" });
   await add.getByRole("combobox", { name: "Type" }).selectOption({ label: "Domain" });
   await add.getByRole("textbox", { name: "Value" }).fill(dnsDomain);

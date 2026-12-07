@@ -175,6 +175,8 @@ export interface EntityDetailsProps {
   onDelete: (entity: EntityNode) => void;
   /** Selects another entity of the graph (from the screenshot's "Looks like" list). */
   onFocusEntity?: (key: string) => void;
+  /** Shown first, under the key: the one obvious next step ("What next?"). */
+  next?: ReactNode;
   /** Shown after the provenance (the "Run a Shuttle" section for editors). */
   children?: ReactNode;
 }
@@ -188,6 +190,7 @@ export function EntityDetails({
   canEdit,
   onDelete,
   onFocusEntity,
+  next,
   children,
 }: EntityDetailsProps) {
   const details = entity.details;
@@ -197,6 +200,7 @@ export function EntityDetails({
         <code>{entity.id}</code>
         <CopyButton text={entity.id} label="Copy key" />
       </p>
+      {next}
       <dl className="facts">
         {entity.sensitivity && (
           <div className="facts__row">

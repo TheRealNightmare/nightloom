@@ -48,7 +48,7 @@ describe("routing", () => {
   it("opens a case on its graph tab", async () => {
     signedIn();
     const { router } = renderApp(`/cases/${CASE_ID}`);
-    expect(await screen.findByText(/No entities yet/)).toBeVisible();
+    expect(await screen.findByText("This case is empty.")).toBeVisible();
     expect(router.state.location.pathname).toBe(`/cases/${CASE_ID}/graph`);
     expect(screen.getByRole("link", { name: "Graph" })).toHaveAttribute("aria-current", "page");
   });

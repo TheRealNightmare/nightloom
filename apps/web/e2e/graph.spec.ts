@@ -85,13 +85,13 @@ test("add, connect and delete entities in a case graph", async ({ page }) => {
   const caseUrl = new URL(page.url()).pathname.replace(/\/graph$/, "");
 
   // Empty state.
-  await expect(page.getByRole("heading", { name: "No entities yet." })).toBeVisible();
-  await expect(page.getByText(/run Shuttles \(such as DNS\) on it/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "This case is empty." })).toBeVisible();
+  await expect(page.getByLabel("What do you want to look into?")).toBeVisible();
   await expect(summary).toHaveText("0 entities, 0 relationships");
   await expect(page.getByText("Demo data")).toHaveCount(0);
 
   // The first entity: normalized by the server, then selected in the graph.
-  await page.getByRole("button", { name: "Add your first entity" }).click();
+  await page.getByRole("button", { name: "More types…" }).click();
   await addEntity(page, "Domain", "Example.ORG.");
   await expect(page.getByTestId("graph-canvas")).toBeVisible();
   await expect(details.getByRole("heading", { level: 2 })).toHaveText("example.org");

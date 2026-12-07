@@ -3,7 +3,13 @@ import { useSearchParams } from "react-router";
 
 import { can } from "../api/cases";
 import { RequestAbortedError } from "../api/client";
-import { DEFAULT_GRAPH_LIMIT, getCaseGraph, getSchema, type Schema } from "../api/graph";
+import {
+  createEntity,
+  DEFAULT_GRAPH_LIMIT,
+  getCaseGraph,
+  getSchema,
+  type Schema,
+} from "../api/graph";
 import type { ScanProfile } from "../api/scans";
 import { type Job, type ShuttleInfo } from "../api/shuttles";
 import { TypeSummary, type GraphSummary } from "../components/SidePanel";
@@ -27,6 +33,10 @@ import { ExportDialog } from "./graph/ExportDialog";
 import { FORMAT_LABELS } from "./graph/exportText";
 import { CertificateAlerts } from "./graph/CertificateAlerts";
 import { ActivityBar } from "./graph/ActivityBar";
+import { FirstSteps } from "./graph/FirstSteps";
+import { describeJobError } from "./graph/jobText";
+import type { StartKind } from "./graph/startText";
+import { WhatNext } from "./graph/WhatNext";
 import { JobsPanel } from "./graph/JobsPanel";
 import {
   toEntityNode,
@@ -46,9 +56,6 @@ import { useCaseRuns, type RunOptions } from "./graph/useCaseRuns";
 // sigma and graphology are loaded only when there is a graph to draw.
 const GraphView = lazy(() => import("../graph/GraphView"));
 
-export const GRAPH_EMPTY_MESSAGE = "No entities yet.";
-export const GRAPH_EMPTY_HINT =
-  "Add what you already know by hand, then select an entity and run Shuttles (such as DNS) on it to collect more.";
 /** How long a finished job's results stay highlighted in the graph. */
 export const PULSE_MS = 4000;
 
@@ -255,6 +262,25 @@ export function GraphTab() {
     },
     [startRun],
   );
+  // The first steps of an empty case: add what the person knows and, if asked, look it up.
+  const startCase = useCallback(
+    async (value: string, type: StartKind, profile: ScanProfile | null) => {
+      const created = await createEntity(caseId, { type, value, note: null });
+      setNotice(null);
+      if (profile !== null) {
+        try {
+          await runProfile(profile, [created.key]);
+        } catch (caught) {
+          setNotice(
+            `“${created.value}” was added, but looking it up did not start: ${describeJobError(caught)}`,
+          );
+        }
+      }
+      update((previous) => withEntity(previous, toEntityNode(created)));
+      setFocus({ id: created.key });
+    },
+    [caseId, runProfile, update],
+  );
   // Owners of an open case may also repeat a profile run (scheduled monitoring).
   const canSchedule = can(current.my_role, "manage") && current.status === "open";
   const scheduleProfile = useMemo(
@@ -287,6 +313,7 @@ export function GraphTab() {
         onFocusEntity={(key) => {
           setFocus({ id: key });
         }}
+        next={canEdit ? <WhatNext entity={entity} onRun={runProfile} /> : undefined}
       >
         {canEdit && (
           <RunProfile
@@ -498,21 +525,15 @@ export function GraphTab() {
       )}
 
       {empty ? (
-        <div className="empty-state empty-state--graph">
-          <h2 className="empty-state__title">{GRAPH_EMPTY_MESSAGE}</h2>
-          <p className="empty-state__text">{GRAPH_EMPTY_HINT}</p>
-          {canEdit && (
-            <button
-              type="button"
-              className="button button--primary"
-              onClick={() => {
-                setDialog({ kind: "add_entity" });
-              }}
-            >
-              Add your first entity
-            </button>
-          )}
-        </div>
+        <FirstSteps
+          canEdit={canEdit}
+          allowPersonEntities={allowPersonEntities}
+          onStart={startCase}
+          onMoreTypes={() => {
+            setNotice(null);
+            setDialog({ kind: "add_entity" });
+          }}
+        />
       ) : (
         <Suspense fallback={<Loading label="Loading graph view…" />}>
           <GraphView
