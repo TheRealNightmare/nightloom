@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
   <!-- The app icon: a knot on a brass thread (scripts/render-icons.mjs draws the PNG sizes from it). Colors are the design tokens of src/styles/tokens.css. -->
   <style>
-    .bg { fill: #12131a; }
-    .thread { stroke: #c8963e; }
-    .knot { fill: #12131a; stroke: #e8e1d3; }
-    .dot { fill: #c8963e; }
+    .bg { fill: #1c1915; }
+    .thread { stroke: #d9a752; }
+    .knot { fill: #1c1915; stroke: #ede5d6; }
+    .dot { fill: #d9a752; }
     @media (prefers-color-scheme: light) {
-      .bg { fill: #f4f0e6; }
+      .bg { fill: #efe7da; }
       .thread { stroke: #8a5a1c; }
-      .knot { fill: #f4f0e6; stroke: #1d1c22; }
+      .knot { fill: #efe7da; stroke: #1d1c22; }
       .dot { fill: #8a5a1c; }
     }
   </style>

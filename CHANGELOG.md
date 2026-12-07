@@ -22,6 +22,10 @@ How releases are cut is described in [docs/RELEASING.md](docs/RELEASING.md).
 
 - Map: *Map* on the graph toolbar opens a world map under the graph showing where the shown entities are registered (the `country` of netblocks and ASNs from RDAP, of organizations from GLEIF or Wikidata), shaded by count, with Location entities as points. It follows the filters and the timeline; choosing a country, on the map or in the list beside it, selects its entities in the graph, and the selection is outlined on the map. It fits the places, with *Whole world* to zoom out. The country outlines (Natural Earth, public domain) ship with Nightloom and load only when the map is opened, so no map server learns what a case looks at. Its open or closed state is remembered in the browser.
 
+### Changed
+
+- New look, *warm clay*: soft cream (light) or deep umber (dark) clay surfaces with the brass accent. Buttons, cards, menus, dialogs and the open tab are raised; fields, toggles, the tab tray and the graph's stage are pressed in. Cases in the list and the sections of a case's tabs are cards. Rounder corners. The app icon, favicon and browser theme colors follow the new background. Text and controls still meet WCAG AA contrast in both themes.
+
 ### Fixed
 
 - A case graph with a single entity (or with all its entities on one spot) no longer opens on an empty 2D canvas: the entity is framed in the middle of the free area. A graph too large or too small for the camera's zoom limits is now centered there too, rather than pushed aside.

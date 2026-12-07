@@ -1,5 +1,6 @@
 /*
- * Nightloom design tokens ("Loom & thread"): ink and paper, brass thread.
+ * Nightloom design tokens ("Warm clay"): soft, warm clay surfaces in cream
+ * (light) or deep umber (dark), ink text and a brass thread.
  *
  * This is the only file with color literals (src/styles/tokens.test.ts fails
  * on any elsewhere). Components use these custom properties; the graph canvas
@@ -7,7 +8,9 @@
  * before the first paint by public/theme-init.js, which sets
  * data-theme="dark" or "light" on <html>.
  *
- * Depth comes from 1px hairlines and surface steps, never shadows or glows.
+ * Depth is clay: things you can press are raised (a soft shadow below, a
+ * light edge above, --shadow-raised); places that hold things, such as
+ * inputs and wells, are pressed in (--shadow-pressed). No gradients or glows.
  */
 
 :root {
@@ -31,10 +34,10 @@
   --font-sans: "Source Sans 3 Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
-  --radius-chip: 6px;
-  --radius-control: 10px;
-  --radius-panel: 12px;
-  --radius-panel-lg: 14px;
+  --radius-chip: 8px;
+  --radius-control: 14px;
+  --radius-panel: 20px;
+  --radius-panel-lg: 24px;
   --radius-round: 999px;
 
   --control-height: 40px;
@@ -46,26 +49,36 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  /* ink */
-  --bg: #12131a;
-  --surface: #1b1d27;
-  --surface-2: #232634;
-  --line: #2e3040;
+  /* umber clay */
+  --bg: #1c1915;
+  --surface: #2a251f;
+  --surface-2: #342e27;
+  /* Wells (inputs, pressed areas) sit a step below the surface. */
+  --well: #221e1a;
+  --line: #3d362d;
   /* The edge of a form control (3:1 on every surface, WCAG 1.4.11). */
-  --control-line: #6d7189;
-  --hair: #4a3d26;
-  --grid: #262836;
-  --text: #e8e1d3;
-  --muted: #a59e90;
-  --brass: #c8963e;
-  --brass-text: #d9a752;
-  --on-brass: #12131a;
+  --control-line: #857a69;
+  --hair: #54452c;
+  --grid: #302a23;
+  --text: #ede5d6;
+  --muted: #b3a894;
+  --brass: #d9a752;
+  --brass-text: #e2b465;
+  --on-brass: #1c1915;
   --copper: #d9875e;
   --ok: #7fb08a;
   --danger: #e2817c;
 
   /* The woven texture on --bg: brass threads at 3.5%. */
-  --weave-alpha: 3.5%;
+  --weave-alpha: 3%;
+
+  --shadow-raised:
+    6px 8px 18px #0000006b, -4px -4px 12px #fff0dc0a, inset 1px 1px 2px #fff0dc0f,
+    inset -2px -3px 6px #00000059;
+  --shadow-raised-sm:
+    3px 4px 10px #00000059, -2px -2px 6px #fff0dc08, inset 1px 1px 1px #fff0dc0f,
+    inset -1px -2px 4px #0000004d;
+  --shadow-pressed: inset 3px 4px 9px #00000073, inset -2px -2px 6px #fff0dc0a;
 
   --type-domain: #c8963e;
   --type-ip-address: #86a3c8;
@@ -74,20 +87,21 @@
   --type-certificate: #d9cfb8;
   --type-url: #d9875e;
   --type-organization: #b7b46a;
-  --type-service: #cf7676;
+  --type-service: #dd8686;
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
 
-  /* paper */
-  --bg: #f4f0e6;
-  --surface: #fbf8f1;
-  --surface-2: #ece6d8;
-  --line: #d9d1bf;
+  /* cream clay */
+  --bg: #efe7da;
+  --surface: #f8f2e8;
+  --surface-2: #ebe2d3;
+  --well: #f1e9dc;
+  --line: #dccfbc;
   --control-line: #857d6e;
   --hair: #c9b48a;
-  --grid: #e2dbcb;
+  --grid: #e4d9c7;
   --text: #1d1c22;
   --muted: #5b564c;
   --brass: #8a5a1c;
@@ -97,7 +111,15 @@
   --ok: #2f6b3d;
   --danger: #a3322e;
 
-  --weave-alpha: 5%;
+  --weave-alpha: 4%;
+
+  --shadow-raised:
+    6px 8px 18px #6e50282e, -5px -5px 14px #ffffffb3, inset 1px 1px 2px #ffffffcc,
+    inset -2px -3px 6px #6e50281a;
+  --shadow-raised-sm:
+    3px 4px 9px #6e502829, -3px -3px 8px #ffffffa6, inset 1px 1px 1px #ffffffcc,
+    inset -1px -2px 4px #6e502817;
+  --shadow-pressed: inset 3px 4px 8px #6e502824, inset -3px -3px 8px #ffffffb3;
 
   --type-domain: #8a5a1c;
   --type-ip-address: #2f5d8a;
@@ -105,6 +127,6 @@
   --type-asn: #5b4a94;
   --type-certificate: #6b6253;
   --type-url: #9a4a2a;
-  --type-organization: #6b6a24;
-  --type-service: #9b3434;
+  --type-organization: #62611f;
+  --type-service: #8c2d2d;
 }

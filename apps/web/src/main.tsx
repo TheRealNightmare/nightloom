@@ -10,6 +10,7 @@ import "./styles/fonts.css";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/app.css";
+import "./styles/clay.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root element");

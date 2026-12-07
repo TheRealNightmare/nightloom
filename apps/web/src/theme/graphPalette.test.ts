@@ -33,8 +33,8 @@ describe("parseTokens", () => {
   });
 
   it("knows every token of tokens.css", () => {
-    expect(token("dark", "--bg")).toBe("#12131a");
-    expect(token("light", "--bg")).toBe("#f4f0e6");
+    expect(token("dark", "--bg")).toBe("#1c1915");
+    expect(token("light", "--bg")).toBe("#efe7da");
     expect(() => token("dark", "--nope")).toThrow(/Unknown design token/);
   });
 });

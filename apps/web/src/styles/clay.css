@@ -1,0 +1,307 @@
+/*
+ * Warm clay: the surfaces of app.css, made of soft clay. Loaded after
+ * app.css, it changes only how things look (backgrounds, edges, shadows,
+ * corners), never layout. Things you press are raised (--shadow-raised*);
+ * places that hold things (inputs, pressed toggles, the graph's stage) are
+ * pressed in (--shadow-pressed). Kept calm: no gradients, no glows.
+ */
+
+/* --- Pressable: buttons, icon buttons, the selected tab ------------------ */
+
+.button {
+  background: var(--surface);
+  border-color: transparent;
+  box-shadow: var(--shadow-raised-sm);
+  transition:
+    box-shadow 120ms ease-out,
+    background-color 120ms ease-out;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.button:active:not(:disabled),
+.button[aria-pressed="true"],
+.button[aria-expanded="true"] {
+  background: var(--well);
+  box-shadow: var(--shadow-pressed);
+}
+
+.button--primary,
+.button--primary:hover:not(:disabled) {
+  background: var(--brass);
+  border-color: transparent;
+}
+
+.button--primary:active:not(:disabled) {
+  background: var(--brass);
+}
+
+.button--ghost,
+.button--ghost:hover:not(:disabled) {
+  background: transparent;
+  box-shadow: none;
+}
+
+.button--ghost:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.button--danger {
+  border-color: transparent;
+}
+
+.button:disabled {
+  box-shadow: none;
+}
+
+.icon-button:hover {
+  background: var(--surface);
+  border-color: transparent;
+  box-shadow: var(--shadow-raised-sm);
+}
+
+.icon-button--square,
+.icon-button--square:hover {
+  border-color: transparent;
+  box-shadow: var(--shadow-raised-sm);
+}
+
+.icon-button--square:active {
+  background: var(--well);
+  box-shadow: var(--shadow-pressed);
+}
+
+/* Segmented choices (2D / 3D, every day / every week): a pressed-in tray with the choice raised. */
+.segmented {
+  padding: 4px;
+  background: var(--well);
+  border-color: transparent;
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-pressed);
+}
+
+.segmented__option {
+  border-radius: calc(var(--radius-control) - 4px);
+}
+
+.segmented__option:has(:checked),
+.segmented__option[aria-pressed="true"] {
+  box-shadow: var(--shadow-raised-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button {
+    transition: none;
+  }
+}
+
+/* --- Fields: pressed in, with the control edge kept for contrast ---------- */
+
+.field__input,
+.search__input,
+.panel .field__input,
+.graph-filters .field__input,
+.add-member .field__input,
+.graph-toolbar .search__input {
+  background: var(--well);
+  box-shadow: var(--shadow-pressed);
+}
+
+/* --- Top bar and navigation ------------------------------------------------ */
+
+.topbar {
+  background: var(--bg);
+  border-bottom-color: transparent;
+}
+
+.topnav {
+  align-self: center;
+}
+
+.topnav__link {
+  padding: 8px 14px;
+  border-radius: var(--radius-control);
+}
+
+.topnav__link.active {
+  background: var(--surface);
+  box-shadow: var(--shadow-raised-sm);
+}
+
+.topnav__link.active::after {
+  content: none;
+}
+
+.status__button,
+.avatar {
+  border-color: transparent;
+  box-shadow: var(--shadow-raised-sm);
+}
+
+.status__button {
+  background: var(--surface);
+}
+
+/* Case tabs: a pressed-in tray, the open tab raised. */
+.tabs {
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px;
+  gap: 4px;
+  background: var(--well);
+  border-bottom: 0;
+  border-radius: calc(var(--radius-control) + 4px);
+  box-shadow: var(--shadow-pressed);
+}
+
+.tab {
+  padding: 8px 16px;
+  border-radius: var(--radius-control);
+}
+
+.tab.active {
+  background: var(--surface);
+  box-shadow: var(--shadow-raised-sm);
+}
+
+.tab.active::after {
+  content: none;
+}
+
+/* --- Raised cards: panels, dialogs, menus ---------------------------------- */
+
+.dialog,
+.menu,
+.user-menu__popup,
+.search__results,
+.admiralty__tooltip,
+.login__card,
+.empty-state,
+.disclosure,
+.add-member,
+.verify-result,
+.ct-alerts,
+.jobs-panel,
+.graph-filters,
+.verification,
+.screenshot,
+.workspace--case {
+  border-color: transparent;
+  box-shadow: var(--shadow-raised);
+}
+
+.dialog,
+.login__card,
+.empty-state,
+.disclosure,
+.add-member,
+.ct-alerts,
+.jobs-panel,
+.graph-filters,
+.verification,
+.workspace--case {
+  border-radius: var(--radius-panel-lg);
+}
+
+.menu,
+.user-menu__popup,
+.search__results,
+.admiralty__tooltip,
+.verify-result,
+.screenshot {
+  border-radius: var(--radius-panel);
+}
+
+/* The case graph card: its parts are one piece of clay, divided by soft lines. */
+.workspace--case {
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.graph-toolbar,
+.panel {
+  background: var(--surface);
+}
+
+.panel {
+  border-left-color: var(--line);
+}
+
+/* The graph lies in a shallow well. */
+.stage__canvas {
+  background: var(--well);
+  box-shadow: var(--shadow-pressed);
+}
+
+.timeline,
+.map {
+  background: var(--surface);
+}
+
+.map__svg {
+  border-color: transparent;
+  box-shadow: var(--shadow-pressed);
+}
+
+/* Things floating over the graph. */
+.legend,
+.graph-minimap,
+.filter-status,
+.layout-status,
+.saved-views__toast,
+.job-chip {
+  border-color: transparent;
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-raised-sm);
+}
+
+/* --- Lists of cases: each case a card ------------------------------------- */
+
+.case-list {
+  display: grid;
+  gap: 14px;
+  border-top: 0;
+}
+
+.case-row {
+  padding: 18px 22px;
+  background: var(--surface);
+  border-bottom: 0;
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-raised-sm);
+}
+
+.temp-password__value,
+.event-details__json {
+  background: var(--well);
+  border-color: transparent;
+  box-shadow: var(--shadow-pressed);
+}
+
+.run-profile__shuttle {
+  border-color: transparent;
+  box-shadow: var(--shadow-raised-sm);
+}
+
+/* The case tabs' sections (Settings, Members, Activity, Changes): a card each. */
+.section {
+  padding: 24px 26px;
+  background: var(--surface);
+  border-radius: var(--radius-panel-lg);
+  box-shadow: var(--shadow-raised);
+}
+
+/* Inside a card, its own cards sit a little lower. */
+.section .verification,
+.section .empty-state,
+.section .add-member {
+  box-shadow: var(--shadow-raised-sm);
+}
+
+.switch__track {
+  box-shadow: var(--shadow-pressed);
+}
