@@ -8,31 +8,51 @@ How releases are cut is described in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-07
+
+Time, and a new look. A case now remembers what changed and when: a timeline under the graph, a change log with a *Changes* tab, profile runs repeated daily or weekly, Certificate Transparency watches for lookalike domains and a map of where things are registered, all linked to the same time selection. The interface is redesigned in *warm clay* and made simpler: a shorter toolbar, a bar that says what is happening, and first steps for an empty case.
+
 ### Added
 
+#### Time
+
 - Timeline: *Timeline* on the graph toolbar opens a strip under the graph with one bar per day, week, month or year (whichever fits the case in at most 60 bars) counting the entities first seen then. Clicking a bar, dragging across several, or the arrow keys and Enter (Shift to extend) set *seen between* to those days, so the graph shows only what was seen then; *Show all times* clears it. The selected entity's first-to-last sighting is drawn under the bars. The strip's open or closed state is remembered in the browser.
-
 - Change log: every entity and relationship a job or an editor adds, and every property value that changes, is recorded with when it was observed and by which Shuttle (and job) or person. `GET /api/v1/cases/{id}/changes` lists them newest first for a time window, by kind or for one entity, with counts. Deleting an entity deletes its history. When a Shuttle last checked something (`*_checked_at`) is not recorded as a change. Database migration `0015_change_log` adds the table; the history starts with the upgrade.
-
 - Changes tab: the change log in words ("registrar changed example.org from … to …"), grouped by day, for all time, the last 24 hours, 7 or 30 days, or between two dates, with the kinds to show and counts; any member can read it. Click an entity to see only its changes (also linked from the entity's details), and *Show in graph* to select it on the Graph tab (`?entity=<key>`).
+- Map: *Map* on the graph toolbar opens a world map under the graph showing where the shown entities are registered (the `country` of netblocks and ASNs from RDAP, of organizations from GLEIF or Wikidata), shaded by count, with Location entities as points. It follows the filters and the timeline; choosing a country, on the map or in the list beside it, selects its entities in the graph, and the selection is outlined on the map. It fits the places, with *Whole world* to zoom out. The country outlines (Natural Earth, public domain) ship with Nightloom and load only when the map is opened, so no map server learns what a case looks at. Its open or closed state is remembered in the browser.
+
+#### Monitoring
 
 - Scheduled monitoring: case owners can set a scan profile to run again daily or weekly on up to 25 of the case's entities (`/api/v1/cases/{id}/scan-schedules`; at most 10 per case; pause, resume, remove). The worker starts each run as requested by that owner, without the result cache, and only while the case is open and they still own it; otherwise the schedule shows why it did not run. Each schedule shows what its last run added or changed. Audited as `scan_schedule.create`, `.update` and `.delete`; the runs as `scan_run.create` by `system:scan-schedule`. Database migration `0016_scan_schedules`. In the web app, owners choose *Repeat: Every day / Every week* in *Run a profile*, and *Settings → Scheduled runs* lists the schedules with what their last run changed (linked to the Changes tab), why one did not run, and *Pause*, *Resume* and *Remove*.
-
 - Certificate Transparency keyword watches: in *Settings → Certificate monitoring*, *Watch for: Lookalike domains in certificates (every day)* watches certificates for other domains containing the watched domain's name (`example` in `example-login.com`, `myexample.shop`). The new passive **`crtsh-keyword`** Shuttle searches crt.sh for unexpired certificates issued in the last 90 days and adds each lookalike as a Domain linked by `LOOKALIKE_OF`; it can also be run by hand. The check runs once a day; crt.sh is slow for such searches, so a timed-out check is retried the next day without losing anything. Names shorter than 4 letters (and internationalized ones) cannot be watched this way. New lookalikes show as alerts on the Graph tab ("3 new lookalike domains"). `POST /api/v1/cases/{id}/ct-watches` takes `kind` (`domain` or `keyword`); watches and alerts return it. Database migration `0017_ct_keyword_watches`.
 
-- Map: *Map* on the graph toolbar opens a world map under the graph showing where the shown entities are registered (the `country` of netblocks and ASNs from RDAP, of organizations from GLEIF or Wikidata), shaded by count, with Location entities as points. It follows the filters and the timeline; choosing a country, on the map or in the list beside it, selects its entities in the graph, and the selection is outlined on the map. It fits the places, with *Whole world* to zoom out. The country outlines (Natural Earth, public domain) ship with Nightloom and load only when the map is opened, so no map server learns what a case looks at. Its open or closed state is remembered in the browser.
+#### Getting started
+
+- First steps: an empty case shows three steps and asks *What do you want to look into?*. Nightloom recognises a domain, an IP address, an email address or a company name as you type (you can change it); *Add and look it up* adds it and runs *Quick domain recon* or *IP / network context*, *Just add it* only adds it, and *More types…* opens the full form.
+- *What next?* at the top of a selected entity's side panel: *Look it up* runs the matching built-in profile on it in one click; the profiles and single sources stay below.
 
 ### Changed
 
+- New look, *warm clay*: soft cream (light) or deep umber (dark) clay surfaces with the brass accent. Buttons, cards, menus, dialogs and the open tab are raised; fields, toggles, the tab tray and the graph's stage are pressed in. Cases in the list and the sections of a case's tabs are cards. Rounder corners. The app icon, favicon and browser theme colors follow the new background. Text and controls still meet WCAG AA contrast in both themes.
 - A simpler graph toolbar: search, *Filters*, *Timeline*, *Map*, 2D/3D, *Views*, *More* and *Add entity*. *More* opens a second row with the tools used less often (*View*, *Jobs*, *Export*, *Add relationship*); whether it is open is remembered in the browser.
 - A bar above the case graph says what is happening in plain words (*Looking up example.org with dns.*, a profile run's progress with a progress bar), with *Details* and *Cancel*, and once everything has finished, what it found (*Done: 2 lookups added 5 entities and 7 relationships.*) with *See what changed* and *Dismiss*. It replaces the running-job chip over the graph. Messages after starting a Shuttle or a profile now point to it.
-- First steps: an empty case shows three steps and asks *What do you want to look into?*. Nightloom recognises a domain, an IP address, an email address or a company name as you type (you can change it); *Add and look it up* adds it and runs *Quick domain recon* or *IP / network context*, *Just add it* only adds it, and *More types…* opens the full form.
-- *What next?* at the top of a selected entity's side panel: *Look it up* runs the matching built-in profile on it in one click; the profiles and single sources stay below.
-- New look, *warm clay*: soft cream (light) or deep umber (dark) clay surfaces with the brass accent. Buttons, cards, menus, dialogs and the open tab are raised; fields, toggles, the tab tray and the graph's stage are pressed in. Cases in the list and the sections of a case's tabs are cards. Rounder corners. The app icon, favicon and browser theme colors follow the new background. Text and controls still meet WCAG AA contrast in both themes.
 
 ### Fixed
 
 - A case graph with a single entity (or with all its entities on one spot) no longer opens on an empty 2D canvas: the entity is framed in the middle of the free area. A graph too large or too small for the camera's zoom limits is now centered there too, rather than pushed aside.
+
+### Upgrading from 0.4.0
+
+- Three database migrations run with the `migrate` job as usual: `0015_change_log` (the change log; its history starts with the upgrade, so earlier changes are not listed), `0016_scan_schedules` (scheduled runs) and `0017_ct_keyword_watches` (keyword watches; existing watches stay domain watches). Back up first, as always ([Upgrades](docs/DEPLOYMENT.md#upgrades)).
+- No new settings. The new Shuttle `crtsh-keyword` is in the backend image and needs nothing to configure.
+- Browsers keep their own graph preferences: the timeline, the map and the toolbar's *More* row start closed.
+
+### Known limitations
+
+- The map shows where things are *registered* (a netblock's or ASN's RIR country, an organization's legal address), not where they are; Nightloom does not geolocate. Countries too small for Natural Earth's 1:50m outlines are listed beside the map but not drawn.
+- Keyword watches search crt.sh once a day for certificates of the last 90 days and are best effort: crt.sh often times out on such searches, and a missed day is simply tried again. Names under 4 letters and internationalized names cannot be watched this way.
+- Scheduled runs repeat at most daily, on up to 25 entities and 10 schedules per case, and only while the case is open and its owner may still run Shuttles.
+- Single-node deployment only (one host running the whole Compose stack).
 
 ## [0.4.0] - 2026-11-26
 
@@ -275,7 +295,8 @@ First release: self-hosted, passive collection of public infrastructure data int
 - Single-node deployment only (one host running the whole Compose stack).
 - Backups stop Neo4j briefly, because Neo4j Community Edition can only be dumped while stopped.
 
-[Unreleased]: https://github.com/TheRealNightmare/nightloom/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/TheRealNightmare/nightloom/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/TheRealNightmare/nightloom/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/TheRealNightmare/nightloom/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/TheRealNightmare/nightloom/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/TheRealNightmare/nightloom/compare/v0.1.0...v0.2.0

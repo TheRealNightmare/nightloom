@@ -10,7 +10,7 @@
 
 Nightloom is an open-source, self-hosted OSINT tool that collects **public** information and maps it as an interactive investigation graph. Start from a domain, IP address, organization or other entity, let Nightloom pivot through public data sources, and explore how everything connects — with provenance, evidence and an audit trail for every finding.
 
-> **Status: 0.4.0.** Cases, the investigation graph, twenty-five Shuttles (nineteen passive, four that visit a site where the case allows it, two active on verified targets) covering infrastructure, organizations, breaches, public code and, where a case allows it, people's public profiles, screenshots kept as evidence, Certificate Transparency monitoring, scan profiles, auto-pivot, a result cache, ownership verification, user management, the audit log and production deployment work today; the other [planned features](#planned-features) do not exist yet. See the [changelog](CHANGELOG.md) and the [roadmap](docs/ROADMAP.md).
+> **Status: 0.5.0.** Cases, the investigation graph with a timeline, a map and a change log, twenty-six Shuttles (twenty passive, four that visit a site where the case allows it, two active on verified targets) covering infrastructure, organizations, breaches, public code and, where a case allows it, people's public profiles, screenshots kept as evidence, Certificate Transparency monitoring (with lookalike keyword watches), scheduled profile runs, scan profiles, auto-pivot, a result cache, ownership verification, user management, the audit log and production deployment work today; the other [planned features](#planned-features) do not exist yet. See the [changelog](CHANGELOG.md) and the [roadmap](docs/ROADMAP.md).
 
 ## The interface
 
@@ -28,7 +28,7 @@ All data in these pictures is fictional (`example.org`, documentation IP ranges 
 | --- | --- |
 | ![The sign-in page in the dark theme: the 3D loom on the left, its brass weft crossing the warp threads with a few colored knots, and the sign-in form on the right.](docs/images/signin-dark.png) | ![The cases list in the light theme: three cases with their status, legal basis, the user's role and when each was last updated.](docs/images/cases-light.png) |
 | Sign-in (dark) | Cases (light) |
-| ![The case graph in the light theme: the same knots and threads on paper-colored ground.](docs/images/graph-2d-light.png) | ![The case graph in 3D with depth by time: the oldest entities at the back, the newest in front, above a date ruler.](docs/images/graph-3d-time-dark.png) |
+| ![The case graph in the light theme: the same knots and threads on cream clay.](docs/images/graph-2d-light.png) | ![The case graph in 3D with depth by time: the oldest entities at the back, the newest in front, above a date ruler.](docs/images/graph-3d-time-dark.png) |
 | Graph, 2D (light) | Graph, 3D with depth by time (dark) |
 | ![The Views menu open over the graph, listing three saved views with who saved them and when, and "Save current view…".](docs/images/saved-views-dark.png) | ![The Jobs panel above the graph: a finished run of the Parent domains profile on three entities, with its progress bar, above single jobs, each with its duration and counts.](docs/images/jobs-dark.png) |
 | Saved views | Jobs, with a profile run |
@@ -38,13 +38,15 @@ All data in these pictures is fictional (`example.org`, documentation IP ranges 
 | Certificate monitoring alert (dark) | Screenshot and pages that look alike (light) |
 | ![The organization Example Ltd selected in the light theme: the graph highlights its two GitHub repositories and the three domains it owns, and the side panel shows its LEI record details and Public records links to GLEIF and Wikidata.](docs/images/organization-light.png) | ![An exposed secret selected in the dark theme: the graph highlights it next to the repository github.com/example-ltd/shop-api, and the side panel shows its kind, Stripe live secret key, with links to the commit and the line, never the secret itself.](docs/images/exposed-secret-dark.png) |
 | An organization's public records (light) | An exposed secret in a repository (dark) |
+| ![The case graph in the light theme with the map open under it: the United Kingdom, the United States, Germany and the Netherlands shaded by how many entities are registered there, and the United Kingdom chosen in the list beside the map, which selects its netblock, ASN and company in the graph.](docs/images/map-light.png) | ![An empty case in the dark theme: three numbered steps (add what you know, look it up, follow the threads) above a box asking what you want to look into, with example.com typed in, recognised as a domain, and the buttons Add and look it up and Just add it.](docs/images/first-steps-dark.png) |
+| Map under the graph (light) | First steps in an empty case (dark) |
 
 ## Quick deploy
 
 Each release publishes multi-architecture images (`linux/amd64`, `linux/arm64`) to GitHub Container Registry, `ghcr.io/therealnightmare/nightloom-backend` and `ghcr.io/therealnightmare/nightloom-web`, so a server only downloads them. On a Linux server with Docker and a DNS name pointing at it:
 
 ```sh
-git clone --branch v0.4.0 https://github.com/TheRealNightmare/nightloom.git && cd nightloom
+git clone --branch v0.5.0 https://github.com/TheRealNightmare/nightloom.git && cd nightloom
 make secrets ARGS="--domain nightloom.example.org --acme-email you@example.org"
 make deploy-pull && make up
 make create-admin email=you@example.org name="Your Name"

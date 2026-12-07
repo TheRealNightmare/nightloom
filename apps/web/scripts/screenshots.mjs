@@ -118,18 +118,19 @@ const ENTITIES = [
   ["ip_address", "192.0.2.24", "2024-09-18", 160, -330],
   ["ip_address", "198.51.100.7", "2024-03-04", -150, 380],
   ["ip_address", "2001:db8:1::25", "2024-06-30", 170, 400],
-  ["netblock", "192.0.2.0/24", "2025-01-15", -60, -490],
-  ["netblock", "2001:db8::/32", "2025-01-15", -560, 140],
-  ["netblock", "198.51.100.0/24", "2025-02-03", -90, 560],
-  ["asn", "AS64496", "2025-04-09", -340, -620],
-  ["asn", "AS64500", "2025-04-09", 190, 660],
+  // Countries as RDAP gives them (the registry's), for the map.
+  ["netblock", "192.0.2.0/24", "2025-01-15", -60, -490, { country: "GB" }],
+  ["netblock", "2001:db8::/32", "2025-01-15", -560, 140, { country: "NL" }],
+  ["netblock", "198.51.100.0/24", "2025-02-03", -90, 560, { country: "US" }],
+  ["asn", "AS64496", "2025-04-09", -340, -620, { country: "GB" }],
+  ["asn", "AS64500", "2025-04-09", 190, 660, { country: "US" }],
   ["organization", "Example Hosting", "2026-10-05", -640, -500],
   ["url", "https://www.example.org/login", "2026-07-22", -520, 0],
   ["domain", "example.com", "2025-06-02", 520, 60],
   ["domain", "shop.example.com", "2025-08-19", 700, -110],
   ["ip_address", "203.0.113.42", "2025-08-20", 620, -320],
-  ["netblock", "203.0.113.0/24", "2025-09-01", 820, -470],
-  ["asn", "AS64511", "2025-09-01", 560, -630],
+  ["netblock", "203.0.113.0/24", "2025-09-01", 820, -470, { country: "DE" }],
+  ["asn", "AS64511", "2025-09-01", 560, -630, { country: "DE" }],
   ["url", "https://shop.example.com/cart", "2026-08-11", 660, 250],
   ["domain", "example.net", "2026-01-14", 1000, -250],
   ["domain", "cdn.example.net", "2026-03-02", 960, -40],
@@ -406,6 +407,7 @@ try {
 
   // 2. The demo data, through the API.
   let demoId = "";
+  let emptyId = "";
   const caseDates = [];
   for (const item of CASES) {
     const created = await apiCall(setup, "POST", "/cases", {
@@ -416,6 +418,7 @@ try {
     });
     caseDates.push([created.id, item.created, item.updated]);
     if (item.demo) demoId = created.id;
+    else if (emptyId === "") emptyId = created.id;
   }
 
   const keys = new Map();
@@ -691,6 +694,31 @@ try {
   await showGraph(leak);
   await shot(leak, "exposed-secret-dark.png");
   await leak.context().close();
+
+  // The map under the graph, with the United Kingdom chosen (selects its entities).
+  const mapped = await newPage(browser, "light", storageState);
+  await mapped.addInitScript(() => {
+    window.localStorage.setItem("nightloom.graph.map", "on");
+  });
+  await mapped.clock.setFixedTime(NOW);
+  await mapped.goto(`/cases/${demoId}/graph`);
+  await graphReady(mapped);
+  const map = mapped.getByRole("region", { name: "Map" });
+  await map.getByRole("button", { name: /^United Kingdom/ }).click();
+  await mapped.waitForTimeout(800);
+  await map.scrollIntoViewIfNeeded();
+  await shot(mapped, "map-light.png");
+  await mapped.context().close();
+
+  // An empty case: the first steps, with a domain typed in.
+  const empty = await open("dark", `/cases/${emptyId}/graph`);
+  const start = empty.getByRole("form", { name: "Start the case" });
+  await start.waitFor();
+  await start.getByLabel("What do you want to look into?").fill("example.com");
+  await start.getByRole("button", { name: "Add and look it up" }).waitFor();
+  await empty.evaluate(() => window.scrollTo(0, 0));
+  await shot(empty, "first-steps-dark.png");
+  await empty.context().close();
 
   // Certificate monitoring: example.org is watched, and its last check found new names.
   // (Added last: the alert shows above the graph in every capture after this.)
