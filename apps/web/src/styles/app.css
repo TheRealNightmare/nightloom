@@ -1791,6 +1791,13 @@ select.field__input {
   margin-left: auto;
 }
 
+/* As tall as a button, so the toolbar is the same height with or without the case's actions. */
+.graph-toolbar .case-graph__summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height);
+}
+
 /* The toolbar's second row: tools used less often, under "More". */
 .graph-toolbar:has(+ .graph-toolbar--more) {
   border-bottom: 0;

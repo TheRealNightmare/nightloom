@@ -1,6 +1,7 @@
 import path from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
+import { openMoreTools } from "./support";
 
 // The account is created by `make e2e` from these variables; never hard-code
 // real credentials here.
@@ -102,6 +103,7 @@ test("run the DNS Shuttle on a domain from the graph", async ({ page }) => {
 
   // The jobs stay in the history after a reload.
   await page.reload();
+  await openMoreTools(page);
   await page.getByRole("button", { name: /^Jobs/ }).click();
   await expect(runs).toHaveCount(3);
   await expect(runs.last().getByText("Succeeded")).toBeVisible();
