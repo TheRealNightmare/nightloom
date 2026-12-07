@@ -273,6 +273,8 @@ export function makeCtWatch(overrides: Partial<CtWatch> = {}): CtWatch {
   return {
     id: "w-1",
     domain: "example.org",
+    kind: "domain",
+    keyword: null,
     created_at: "2026-11-20T10:00:00Z",
     checking: false,
     checked_at: "2026-11-23T05:00:00Z",
@@ -289,6 +291,7 @@ export function makeCtAlert(overrides: Partial<CtAlert> = {}): CtAlert {
   return {
     id: "a-1",
     domain: "example.org",
+    kind: "domain",
     created_at: "2026-11-23T05:01:00Z",
     job_id: "job-ct-2",
     certificates: 1,

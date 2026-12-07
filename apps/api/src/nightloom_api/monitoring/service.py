@@ -18,6 +18,13 @@ already in the graph, for example from a manual crt.sh run, are not new.
 crt.sh is often busy: a failed check is simply tried again at the next hour
 (``check_failed``); nothing is lost, since the next check asks for all
 certificates again.
+
+A **keyword** watch of the same domain (``kind = keyword``) looks instead for
+*other* domains whose recent certificates name the domain's keyword
+(``example`` for example.org; :func:`nightloom_core.normalize.lookalike_keyword`),
+with the ``crtsh-keyword`` Shuttle once a day (:data:`CHECK_EVERY_KEYWORD`):
+such a search is slow for crt.sh, so it is best effort, and a failed check
+waits for the next day. Its alerts list the new lookalike domains.
 """
 
 import logging
@@ -25,6 +32,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from enum import StrEnum
 
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -41,15 +49,29 @@ from nightloom_core.entities import EntityType
 from nightloom_core.normalize import (
     NormalizationError,
     is_public_suffix,
+    lookalike_keyword,
     normalize_domain,
     parse_key,
+    registrable_domain,
 )
 from nightloom_sdk.registry import ShuttleRegistry
 
 logger = logging.getLogger(__name__)
 
+
+class WatchKind(StrEnum):
+    # New certificates and names for the domain and its subdomains, hourly.
+    DOMAIN = "domain"
+    # Other domains whose recent certificates name the domain's keyword, daily.
+    KEYWORD = "keyword"
+
+
 SHUTTLE = "crtsh"
+KEYWORD_SHUTTLE = "crtsh-keyword"
+SHUTTLES = {WatchKind.DOMAIN: SHUTTLE, WatchKind.KEYWORD: KEYWORD_SHUTTLE}
 CHECK_EVERY = timedelta(hours=1)
+CHECK_EVERY_KEYWORD = timedelta(days=1)
+INTERVALS = {WatchKind.DOMAIN: CHECK_EVERY, WatchKind.KEYWORD: CHECK_EVERY_KEYWORD}
 # When the owner's job limit is full, try again this soon.
 RETRY_SOON = timedelta(minutes=5)
 # An owner's "Check now" may not be repeated within this.
@@ -73,11 +95,13 @@ PROBLEMS: dict[str, str] = {
         "The owner who added this domain can no longer run Shuttles in this case. "
         "Remove it and add it again."
     ),
-    "shuttle_missing": "The crt.sh Shuttle is not installed.",
+    "shuttle_missing": "The crt.sh Shuttle this watch needs is not installed.",
     "job_limit": "Waiting: the owner who added it has too many jobs queued or running.",
     "entity_gone": "The domain is no longer in the graph. Add it again, or remove this watch.",
-    "check_failed": "The last check failed (crt.sh is often busy); it is tried again next hour.",
-    "check_cancelled": "The last check was cancelled; it is tried again next hour.",
+    "check_failed": (
+        "The last check failed (crt.sh is often busy); it is tried again at the next check."
+    ),
+    "check_cancelled": "The last check was cancelled; it is tried again at the next check.",
 }
 
 
@@ -100,6 +124,21 @@ def clean_domain(value: str) -> str:
     if is_public_suffix(domain):
         raise MonitoringError("This is a public suffix (like co.uk); watch a domain under it.")
     return domain
+
+
+def check_every(watch: CtWatch) -> timedelta:
+    return INTERVALS[WatchKind(watch.kind)]
+
+
+def keyword_of(domain: str) -> str:
+    """The keyword a keyword watch of ``domain`` searches for; refused if it has none."""
+    keyword = lookalike_keyword(domain)
+    if keyword is None:
+        raise MonitoringError(
+            "This domain's name is too short (under 4 letters) or internationalized to search "
+            "for lookalikes by keyword."
+        )
+    return keyword
 
 
 def domain_key(domain: str) -> str:
@@ -137,19 +176,31 @@ async def create_watch(
     user_id: uuid.UUID,
     actor: Actor,
     now: datetime,
+    kind: WatchKind = WatchKind.DOMAIN,
 ) -> CtWatch:
     """Watch a domain (first check at once) and record ``ct_watch.create`` (no commit)."""
+    if kind == WatchKind.KEYWORD:
+        keyword_of(domain)
     count = await db.scalar(
         select(func.count()).select_from(CtWatch).where(CtWatch.case_id == case_id)
     )
     if (count or 0) >= MAX_PER_CASE:
         raise MonitoringError(f"A case can watch at most {MAX_PER_CASE} domains. Remove one first.")
     taken = await db.scalar(
-        select(CtWatch.id).where(CtWatch.case_id == case_id, CtWatch.domain == domain)
+        select(CtWatch.id).where(
+            CtWatch.case_id == case_id, CtWatch.domain == domain, CtWatch.kind == kind.value
+        )
     )
     if taken is not None:
-        raise MonitoringError("This domain is already watched.", status_code=409)
-    watch = CtWatch(case_id=case_id, domain=domain, created_by=user_id, next_check_at=now)
+        raise MonitoringError(
+            "This domain is already watched for lookalikes."
+            if kind == WatchKind.KEYWORD
+            else "This domain is already watched.",
+            status_code=409,
+        )
+    watch = CtWatch(
+        case_id=case_id, domain=domain, kind=kind.value, created_by=user_id, next_check_at=now
+    )
     db.add(watch)
     await db.flush()
     await audit.record(
@@ -160,7 +211,7 @@ async def create_watch(
         target_type=TargetType.CT_WATCH,
         target_id=str(watch.id),
         case_id=case_id,
-        details={"domain": domain},
+        details={"domain": domain, "kind": kind.value},
     )
     return watch
 
@@ -175,7 +226,7 @@ async def delete_watch(db: AsyncSession, watch: CtWatch, *, actor: Actor) -> Non
         target_type=TargetType.CT_WATCH,
         target_id=str(watch.id),
         case_id=watch.case_id,
-        details={"domain": watch.domain},
+        details={"domain": watch.domain, "kind": watch.kind},
     )
     await db.delete(watch)
 
@@ -266,6 +317,11 @@ class News:
 def news_of(job: Job, domain: str) -> News:
     """The certificates and names ``job`` created (from ``stats.entities_new``)."""
     raw = (job.stats or {}).get("entities_new") or []
+    # A keyword check adds lookalikes of the registrable domain, never news about it.
+    try:
+        own = {domain, registrable_domain(domain)}
+    except NormalizationError:
+        own = {domain}
     certificates = 0
     names: list[str] = []
     keys: list[str] = []
@@ -278,7 +334,7 @@ def news_of(job: Job, domain: str) -> News:
             continue
         if entity_type == EntityType.CERTIFICATE:
             certificates += 1
-        elif entity_type == EntityType.DOMAIN and value != domain:
+        elif entity_type == EntityType.DOMAIN and value not in own:
             names.append(value)
         else:
             continue
@@ -293,6 +349,7 @@ async def record_alert(db: AsyncSession, watch: CtWatch, job: Job, news: News) -
         watch_id=watch.id,
         job_id=job.id,
         domain=watch.domain,
+        kind=watch.kind,
         certificates=news.certificates,
         names=news.names[:MAX_ALERT_NAMES],
         names_total=len(news.names),
@@ -310,6 +367,7 @@ async def record_alert(db: AsyncSession, watch: CtWatch, job: Job, news: News) -
         case_id=watch.case_id,
         details={
             "domain": watch.domain,
+            "kind": watch.kind,
             "certificates": news.certificates,
             "names": len(news.names),
             "job_id": str(job.id),
@@ -415,10 +473,10 @@ async def _queue_one(
     if watch is None:
         await db.rollback()
         return None
-    # Whatever happens, the next attempt is an hour away unless said otherwise.
-    watch.next_check_at = now + CHECK_EVERY
+    # Whatever happens, the next attempt is one interval away unless said otherwise.
+    watch.next_check_at = now + check_every(watch)
     case = await jobs.lock_case_for_job(db, watch.case_id)
-    shuttle = registry.get(SHUTTLE)
+    shuttle = registry.get(SHUTTLES[WatchKind(watch.kind)])
     user = await db.get(User, watch.created_by) if watch.created_by is not None else None
     if case is None:
         await db.rollback()
@@ -477,18 +535,23 @@ async def sweep(
 
 __all__ = [
     "CHECK_EVERY",
+    "CHECK_EVERY_KEYWORD",
+    "KEYWORD_SHUTTLE",
     "MAX_ALERT_NAMES",
     "MAX_PER_CASE",
     "PROBLEMS",
     "SYSTEM_ACTOR",
     "MonitoringError",
     "News",
+    "WatchKind",
     "acknowledge",
+    "check_every",
     "clean_domain",
     "collect",
     "count_unseen",
     "create_watch",
     "delete_watch",
+    "keyword_of",
     "list_alerts",
     "list_watches",
     "news_of",

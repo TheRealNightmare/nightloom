@@ -212,6 +212,14 @@ describe("describeAuditEvent", () => {
       ev("ct_alert.create", { domain: "example.org", certificates: 2, names: 1 }),
       "found 2 new certificates and 1 new name for example.org",
     ],
+    [
+      ev("ct_watch.create", { domain: "example.org", kind: "keyword" }),
+      "started watching certificates for lookalikes of example.org",
+    ],
+    [
+      ev("ct_alert.create", { domain: "example.org", kind: "keyword", names: 4 }),
+      "found 4 new lookalike domains of example.org",
+    ],
     [ev("ct_alert.acknowledge", { alerts: 3 }), "marked 3 certificate alerts seen"],
     [
       ev("result_cache.clear", { shuttle: "all", deleted: 2 }, { case_id: "c-1" }),

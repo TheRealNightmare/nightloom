@@ -147,6 +147,30 @@ def registrable_domain(value: str) -> str | None:
     return result or None
 
 
+# The shortest keyword a lookalike search may use: shorter ones match far too much.
+MIN_LOOKALIKE_KEYWORD = 4
+
+
+def lookalike_keyword(value: str) -> str | None:
+    """The word lookalike names of a domain would contain: its registrable label.
+
+    ``www.example.co.uk`` → ``example``. ``None`` when there is no
+    registrable domain, the label is shorter than
+    :data:`MIN_LOOKALIKE_KEYWORD`, or it is an internationalized (``xn--``)
+    label, whose encoded form is not what lookalikes would contain.
+    """
+    try:
+        registrable = registrable_domain(value)
+    except NormalizationError:
+        return None
+    if registrable is None:
+        return None
+    label = registrable.split(".", 1)[0]
+    if len(label) < MIN_LOOKALIKE_KEYWORD or label.startswith("xn--"):
+        return None
+    return label
+
+
 def is_public_suffix(value: str) -> bool:
     """Whether the domain is itself a public suffix (``co.uk``), from the bundled list.
 
@@ -744,6 +768,7 @@ def parse_key(key: str) -> tuple[EntityType, str]:
 
 
 __all__ = [
+    "MIN_LOOKALIKE_KEYWORD",
     "NormalizationError",
     "Normalized",
     "canonical_ip",
@@ -751,6 +776,7 @@ __all__ = [
     "format_ipv4",
     "format_ipv6",
     "is_public_suffix",
+    "lookalike_keyword",
     "normalize",
     "normalize_asn",
     "normalize_certificate",

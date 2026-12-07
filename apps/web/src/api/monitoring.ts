@@ -8,9 +8,15 @@ import { apiRequest, UnexpectedResponseError, type ApiRequestOptions } from "./c
 type CallOptions = Pick<ApiRequestOptions, "signal" | "timeoutMs" | "fetchImpl">;
 
 /** Mirrors `WatchOut`. */
+export type CtWatchKind = "domain" | "keyword";
+
 export interface CtWatch {
   id: string;
   domain: string;
+  /** domain: new certificates, hourly; keyword: lookalike domains, daily. */
+  kind: CtWatchKind;
+  /** What a keyword watch searches for (`example`); null for a domain watch. */
+  keyword: string | null;
   created_at: string;
   /** A check is queued or running. */
   checking: boolean;
@@ -27,6 +33,8 @@ export interface CtWatch {
 export interface CtAlert {
   id: string;
   domain: string;
+  /** domain: new certificates and names; keyword: new lookalike domains. */
+  kind: CtWatchKind;
   created_at: string;
   job_id: string | null;
   certificates: number;
@@ -55,12 +63,15 @@ const isNullableString = (value: unknown): value is string | null =>
   value === null || isString(value);
 const isStrings = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every(isString);
+const isKind = (value: unknown): value is CtWatchKind => value === "domain" || value === "keyword";
 
 export function isCtWatch(value: unknown): value is CtWatch {
   return (
     isRecord(value) &&
     isString(value["id"]) &&
     isString(value["domain"]) &&
+    isKind(value["kind"]) &&
+    isNullableString(value["keyword"]) &&
     isString(value["created_at"]) &&
     typeof value["checking"] === "boolean" &&
     isString(value["next_check_at"]) &&
@@ -75,6 +86,7 @@ export function isCtAlert(value: unknown): value is CtAlert {
     isRecord(value) &&
     isString(value["id"]) &&
     isString(value["domain"]) &&
+    isKind(value["kind"]) &&
     isString(value["created_at"]) &&
     isNullableString(value["job_id"]) &&
     typeof value["certificates"] === "number" &&
@@ -102,14 +114,22 @@ export async function listCtWatches(caseId: string, options: CallOptions = {}): 
   return body["items"];
 }
 
-/** POST /cases/{id}/ct-watches (owners, open case; the domain must be in the graph). */
+/**
+ * POST /cases/{id}/ct-watches (owners, open case; the domain must be in the
+ * graph). A keyword watch needs a name of at least 4 letters (`422` otherwise).
+ */
 export async function addCtWatch(
   caseId: string,
   domain: string,
+  kind: CtWatchKind = "domain",
   options: CallOptions = {},
 ): Promise<CtWatch> {
   return expectWatch(
-    await apiRequest(watchesPath(caseId), { ...options, method: "POST", body: { domain } }),
+    await apiRequest(watchesPath(caseId), {
+      ...options,
+      method: "POST",
+      body: { domain, kind },
+    }),
   );
 }
 
