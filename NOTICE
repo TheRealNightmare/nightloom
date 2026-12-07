@@ -2,3 +2,7 @@ Nightloom
 Copyright 2026 Mirazul Islam Nahid
 
 This product is licensed under the Apache License, Version 2.0.
+
+The case map's country outlines (apps/web/src/graph/map/world.json) are
+derived from Natural Earth's 1:50m Admin 0 countries, which are in the
+public domain. Made with Natural Earth: https://www.naturalearthdata.com

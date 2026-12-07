@@ -64,9 +64,11 @@ import { NodeContextMenu } from "./NodeContextMenu";
 import { applyPins } from "./pins";
 import {
   storedMinimap,
+  storedMap,
   storedTimeline,
   storedWheelSetting,
   storeMinimap,
+  storeMap,
   storeTimeline,
   storeWheelSetting,
   type MinimapPreference,
@@ -86,6 +88,8 @@ import type { WheelSetting } from "./wheel";
 
 // three.js and the 3D view load only once someone switches to 3D.
 const GraphCanvas3D = lazy(() => import("./three/GraphCanvas3D"));
+// The map and its world outlines (~28 KB) load only once it is opened.
+const GraphMap = lazy(() => import("./map/GraphMap"));
 
 export const NO_WEBGL = "3D needs WebGL, which isn’t available in this browser — showing 2D.";
 export const WEBGL_LOST = "The 3D view lost its WebGL context — showing 2D until it is restored.";
@@ -289,6 +293,11 @@ export function GraphView({
   const toggleTimeline = useCallback((open: boolean) => {
     setTimelineOpen(open);
     storeTimeline(open);
+  }, []);
+  const [mapOpen, setMapOpen] = useState(storedMap);
+  const toggleMap = useCallback((open: boolean) => {
+    setMapOpen(open);
+    storeMap(open);
   }, []);
   const groups = useMemo(() => computeGroups(data, visible), [data, visible]);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
@@ -533,6 +542,21 @@ export function GraphView({
   const searchable = useMemo(
     () => data.nodes.filter((node) => visible.has(node.id)),
     [data, visible],
+  );
+  // The map shows and chooses entities, some of which may sit in a collapsed group.
+  const mapSelection = useMemo<ReadonlySet<string>>(
+    () => (multi.size > 0 ? multi : new Set(selectedId === null ? [] : [selectedId])),
+    [multi, selectedId],
+  );
+  const selectFromMap = useCallback(
+    (ids: readonly string[]) => {
+      const chosen = new Set(ids);
+      for (const group of collapsed) {
+        if (group.members.some((member) => chosen.has(member))) setGroupExpanded(group.id, true);
+      }
+      selectMany(ids);
+    },
+    [collapsed, selectMany, setGroupExpanded],
   );
 
   useEffect(() => {
@@ -804,6 +828,16 @@ export function GraphView({
           >
             Timeline
           </button>
+          <button
+            type="button"
+            className="button"
+            aria-pressed={mapOpen}
+            onClick={() => {
+              toggleMap(!mapOpen);
+            }}
+          >
+            Map
+          </button>
           <ViewModeSwitch mode={mode} onChange={switchMode} />
           {show3d && <DepthSwitch depth={depth} onChange={setDepth} />}
           <ViewMenu
@@ -984,6 +1018,18 @@ export function GraphView({
             </button>
           </div>
         </div>
+        {mapOpen && (
+          <Suspense fallback={null}>
+            <GraphMap
+              nodes={searchable}
+              selected={mapSelection}
+              onSelect={selectFromMap}
+              onClose={() => {
+                toggleMap(false);
+              }}
+            />
+          </Suspense>
+        )}
         {timelineOpen && (
           <Timeline
             nodes={timelineNodes}

@@ -105,7 +105,7 @@ Decisions (2026-11-30):
 - [x] Change diffs (a *Changes* tab: what changed between two dates or for one entity, linked to the graph)
 - [x] Scheduled monitoring (beyond the hourly Certificate Transparency watches of 0.3.0): daily or weekly profile runs by case owners, set from *Run a profile*, managed under *Settings*
 - [x] Keyword watches for Certificate Transparency (certificates for any name containing a word)
-- [ ] Linked map and timeline views
+- [x] Linked map and timeline views (a country map under the graph that follows the timeline and filters, and selects in the graph)
 
 ## M6 — AI analyst
 
