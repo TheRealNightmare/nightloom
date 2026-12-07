@@ -1,5 +1,6 @@
 import type { AuditEvent, Case, CaseRole, Member } from "../api/cases";
 import type { Change } from "../api/changes";
+import type { ScanSchedule } from "../api/schedules";
 import type { User } from "../api/client";
 import type { ApiEntity, ApiGraph, ApiProvenance, ApiRelationship, Schema } from "../api/graph";
 import type { CtAlert, CtWatch } from "../api/monitoring";
@@ -322,6 +323,25 @@ export function makeChange(overrides: Partial<Change> = {}): Change {
   };
 }
 
+/** A daily Quick recon schedule on example.org that has not run yet, unless overridden. */
+export function makeSchedule(overrides: Partial<ScanSchedule> = {}): ScanSchedule {
+  return {
+    id: "sched-1",
+    profile_id: "quick-recon",
+    profile_name: "Quick recon",
+    entity_keys: ["domain:example.org"],
+    every: "daily",
+    enabled: true,
+    created_by: TEST_USER.id,
+    created_at: "2026-12-01T10:00:00Z",
+    next_run_at: "2026-12-08T10:00:00Z",
+    last_attempt_at: null,
+    last_problem: null,
+    last_run: null,
+    ...overrides,
+  };
+}
+
 export function serveCase(
   api: FakeApi,
   {
@@ -338,6 +358,7 @@ export function serveCase(
     verifications = [],
     ctWatches = [],
     ctAlerts = [],
+    schedules = [],
   }: {
     user?: User;
     role?: CaseRole;
@@ -352,6 +373,7 @@ export function serveCase(
     verifications?: Verification[];
     ctWatches?: CtWatch[];
     ctAlerts?: CtAlert[];
+    schedules?: ScanSchedule[];
   } = {},
 ): void {
   const path = `/cases/${CASE_ID}`;
@@ -370,6 +392,7 @@ export function serveCase(
     .on("GET", `${path}/scan-runs?limit=20`, () => json({ items: runs }))
     .on("GET", `${path}/verifications`, () => json({ items: verifications }))
     .on("GET", `${path}/ct-watches`, () => json({ items: ctWatches }))
+    .on("GET", `${path}/scan-schedules`, () => json({ items: schedules }))
     .on("GET", `${path}/ct-alerts?unseen=true`, () =>
       json({
         items: ctAlerts.filter((alert) => alert.acknowledged_at === null),

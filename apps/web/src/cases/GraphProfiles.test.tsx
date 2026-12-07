@@ -15,6 +15,7 @@ import {
   makeEntity,
   makeJob,
   makeRun,
+  makeSchedule,
   QUICK_PROFILE,
   serveCase,
 } from "../test/caseFixtures";
@@ -22,6 +23,7 @@ import { clearCookies, FakeApi, json } from "../test/fakeApi";
 import { renderApp } from "../test/renderApp";
 import { FakeSigma, sigmaEvent, waitForSigma } from "../test/sigmaMock";
 import { NO_PROFILES_MESSAGE, PROFILE_RECENT_HINT } from "./graph/RunProfile";
+import { REPEAT_HINT } from "./scheduleText";
 import { PIVOT_HINT, PIVOT_INFRASTRUCTURE_HINT } from "./graph/runText";
 import { JOB_POLL_MS } from "./graph/useCaseJobs";
 
@@ -114,6 +116,36 @@ describe("Run a profile", () => {
       entity_keys: [apex.key],
       fresh: true,
     });
+  });
+
+  it("lets owners repeat a profile run daily or weekly instead", async () => {
+    api.on("POST", `${path}/scan-schedules`, () =>
+      json(makeSchedule({ every: "weekly", profile_name: "Quick domain recon" }), 201),
+    );
+    await openGraph();
+    await select(apex.key);
+    const section = await waitFor(profileSection);
+    const repeat = within(section).getByRole("combobox", { name: "Repeat" });
+    expect(repeat).toHaveValue("once");
+    await userEvent.selectOptions(repeat, "weekly");
+    expect(repeat).toHaveAccessibleDescription(REPEAT_HINT);
+    // A repeated run always asks the sources again, and never pivots.
+    expect(within(section).queryByRole("checkbox", { name: "Use recent results" })).toBeNull();
+    await userEvent.click(within(section).getByRole("button", { name: "Schedule on example.org" }));
+    expect(
+      JSON.parse(api.callsTo("POST", `${path}/scan-schedules`).at(-1)?.init.body as string),
+    ).toEqual({ profile_id: "quick-domain-recon", entity_keys: [apex.key], every: "weekly" });
+    expect(await within(section).findByRole("status")).toHaveTextContent(
+      "Scheduled Quick domain recon every week on example.org; the first run starts within a minute. Manage it under Settings.",
+    );
+    expect(api.callsTo("POST", `${path}/scan-runs`)).toHaveLength(0);
+  });
+
+  it("offers no repeat to editors", async () => {
+    await openGraph({ role: "editor" });
+    await select(apex.key);
+    const section = await waitFor(profileSection);
+    expect(within(section).queryByRole("combobox", { name: "Repeat" })).toBeNull();
   });
 
   it("runs on a selection and reports what waits and what was skipped", async () => {

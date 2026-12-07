@@ -149,14 +149,16 @@ describe("what each role sees", () => {
     async (tab) => {
       serveCase(api, { role: "viewer" });
       await openCase(tab);
-      expect(screen.getByRole("heading", { name: "You don't have permission" })).toBeVisible();
+      expect(
+        await screen.findByRole("heading", { name: "You don't have permission" }),
+      ).toBeVisible();
     },
   );
 
   it("editor opening settings directly sees a 403 message", async () => {
     serveCase(api, { role: "editor" });
     await openCase("settings");
-    expect(screen.getByRole("heading", { name: "You don't have permission" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "You don't have permission" })).toBeVisible();
   });
 
   it("a non-member (even an admin) gets the same 'Case not found' as for a missing case", async () => {
