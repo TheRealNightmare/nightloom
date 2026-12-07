@@ -5,3 +5,5 @@ playwright-report
 test-results
 # Written by `vite build` (gitignored).
 bundle-report.json
+# Written by scripts/world-map.mjs.
+src/graph/map/world.json

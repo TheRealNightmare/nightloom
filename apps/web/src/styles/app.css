@@ -2603,6 +2603,15 @@ select.field__input {
   border-radius: var(--radius-panel-lg);
 }
 
+/* The map and the timeline take room under the graph: the card grows so the graph keeps some. */
+.workspace--case:has(.map) {
+  min-height: 760px;
+}
+
+.workspace--case:has(.map):has(.timeline) {
+  min-height: 880px;
+}
+
 .graph-error {
   display: grid;
   justify-items: start;
@@ -3591,6 +3600,149 @@ tr[data-active="false"] td:first-child {
 @media (prefers-reduced-motion: no-preference) {
   .timeline__fill {
     transition: height 160ms ease-out;
+  }
+}
+
+/* --- Map (under the graph) ------------------------------------------------- */
+
+.map {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 10px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+.map__body {
+  display: flex;
+  gap: 12px;
+  height: 200px;
+}
+
+.map__svg {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-chip);
+}
+
+.map__land {
+  fill: var(--grid);
+  stroke: var(--line);
+  stroke-width: 0.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.map__country {
+  fill: var(--brass);
+  stroke: var(--surface);
+  stroke-width: 0.5px;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+
+.map__country:hover,
+.map__count:hover,
+.map__point:hover {
+  stroke: var(--text);
+}
+
+.map__country--selected {
+  stroke: var(--brass-text);
+  stroke-width: 2px;
+}
+
+.map__count {
+  fill: var(--brass);
+  stroke: var(--surface);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+
+.map__count--selected {
+  stroke: var(--text);
+  stroke-width: 2px;
+}
+
+.map__point {
+  fill: var(--copper);
+  stroke: var(--surface);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+
+.map__point--selected {
+  stroke: var(--text);
+  stroke-width: 2px;
+}
+
+.map__list {
+  flex: none;
+  width: 220px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.map__place {
+  display: flex;
+  width: 100%;
+  gap: 8px;
+  align-items: baseline;
+  padding: 4px 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-chip);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.map__place:hover {
+  background: var(--grid);
+}
+
+.map__place[aria-pressed="true"] {
+  border-color: var(--brass);
+  color: var(--brass-text);
+}
+
+.map__place-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map__place-count {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .map__body {
+    flex-direction: column;
+    height: auto;
+  }
+
+  .map__svg {
+    height: 160px;
+  }
+
+  .map__list {
+    width: auto;
+    max-height: 140px;
   }
 }
 
