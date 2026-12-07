@@ -9,11 +9,13 @@ import { describe, expect, it } from "vitest";
 
 import appCss from "../styles/app.css?raw";
 import baseCss from "../styles/base.css?raw";
+import clayCss from "../styles/clay.css?raw";
 import { ENTITY_TYPES, typeToken } from "../domain/entities";
 import { contrastRatio, relativeLuminance } from "./contrast";
 import { THEMES, token } from "./tokens";
 
-const BACKGROUNDS = ["--bg", "--surface", "--surface-2"] as const;
+/** --well: inputs and other pressed-in places (clay.css). */
+const BACKGROUNDS = ["--bg", "--surface", "--surface-2", "--well"] as const;
 
 /** Text colors used on every background (body text, labels, chips, notices). */
 const TEXT_ON_ANY = [
@@ -72,7 +74,7 @@ function stylesheetColors(css: string): {
   return { text, pairs };
 }
 
-const USED = [appCss, baseCss].map(stylesheetColors);
+const USED = [appCss, baseCss, clayCss].map(stylesheetColors);
 const USED_TEXT = new Set(USED.flatMap(({ text }) => [...text]));
 const USED_PAIRS = USED.flatMap(({ pairs }) => pairs);
 

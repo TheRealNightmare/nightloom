@@ -1,8 +1,8 @@
 /*
- * Component styles ("Loom & thread"). Colors, fonts and radii are the tokens
- * of tokens.css; base typography, the background texture and focus rings are
- * in base.css. Depth comes from 1px lines and surface steps: no shadows,
- * glows or gradients.
+ * Component styles. Colors, fonts and radii are the tokens of tokens.css;
+ * base typography, the background texture and focus rings are in base.css;
+ * clay.css, loaded after this file, gives the surfaces their clay depth
+ * (raised and pressed shadows). No glows or gradients.
  */
 
 /* --- Layout -------------------------------------------------------------- */
