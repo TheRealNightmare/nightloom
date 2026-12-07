@@ -64,7 +64,7 @@ test("create, use, rename, close, reopen and delete a case", async ({ page }) =>
   await expect(page).toHaveURL(/\/cases\/[0-9a-f-]{36}\/graph$/);
   const caseUrl = new URL(page.url()).pathname.replace(/\/graph$/, "");
   await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
-  await expect(page.getByText(/No entities yet/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "This case is empty." })).toBeVisible();
   await expect(page.getByTestId("graph-canvas")).toHaveCount(0);
 
   // It appears in the list.

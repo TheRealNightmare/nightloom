@@ -16,7 +16,7 @@ import {
 } from "../test/caseFixtures";
 import { clearCookies, FakeApi, json, READY_BODY, TEST_USER } from "../test/fakeApi";
 import { renderApp } from "../test/renderApp";
-import { GRAPH_EMPTY_MESSAGE } from "./GraphTab";
+import { FIRST_STEPS_TITLE } from "./graph/FirstSteps";
 
 let api: FakeApi;
 const path = `/cases/${CASE_ID}`;
@@ -63,7 +63,7 @@ describe("case header", () => {
   it("never shows demo data in a case's graph", async () => {
     serveCase(api);
     await openCase();
-    expect(await screen.findByText(GRAPH_EMPTY_MESSAGE)).toBeVisible();
+    expect(await screen.findByText(FIRST_STEPS_TITLE)).toBeVisible();
     expect(screen.queryByTestId("graph-canvas")).not.toBeInTheDocument();
     expect(screen.queryByText("Demo data")).not.toBeInTheDocument();
   });
@@ -186,7 +186,7 @@ describe("what each role sees", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
     fail = false;
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText(GRAPH_EMPTY_MESSAGE)).toBeVisible();
+    expect(await screen.findByText(FIRST_STEPS_TITLE)).toBeVisible();
   });
 });
 

@@ -3239,6 +3239,149 @@ button.admiralty__code {
   font-size: 14px;
 }
 
+/* --- First steps (an empty case) and "What next?" -------------------------- */
+
+.first-steps {
+  display: grid;
+  gap: 24px;
+  max-width: 1040px;
+}
+
+.first-steps__title {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 500;
+}
+
+.first-steps__intro {
+  margin: 0;
+  color: var(--muted);
+}
+
+.first-steps__steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.first-steps__step {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+}
+
+.first-steps__number {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: var(--brass);
+  border-radius: var(--radius-control);
+  color: var(--on-brass);
+  font-weight: 700;
+}
+
+.first-steps__step-title {
+  margin: 4px 0 0;
+  font-size: 18px;
+}
+
+.first-steps__text {
+  margin: 0;
+  color: var(--muted);
+}
+
+.first-steps__form {
+  display: grid;
+  gap: 12px;
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel-lg);
+}
+
+.first-steps__label {
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.first-steps__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.first-steps__input {
+  flex: 1;
+  min-width: min(240px, 100%);
+  min-height: 48px;
+  font-size: 17px;
+}
+
+.first-steps__kinds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.first-steps__kind {
+  min-height: 36px;
+  padding: 0 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-round);
+  color: var(--text);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.first-steps__kind[aria-pressed="true"] {
+  background: var(--surface);
+  border-color: var(--brass);
+  color: var(--brass-text);
+}
+
+.what-next {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.what-next__title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.what-next__main {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 12px 16px;
+  white-space: normal;
+  text-align: left;
+}
+
+.what-next__detail {
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.what-next__hint,
+.what-next__status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
 /* --- Admin pages --------------------------------------------------------- */
 
 .user-status {

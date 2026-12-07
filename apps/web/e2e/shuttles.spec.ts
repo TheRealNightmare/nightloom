@@ -52,7 +52,7 @@ test("run the DNS Shuttle on a domain from the graph", async ({ page }) => {
   await expect(page).toHaveURL(/\/cases\/[0-9a-f-]{36}\/graph$/);
   const caseUrl = new URL(page.url()).pathname.replace(/\/graph$/, "");
 
-  await page.getByRole("button", { name: "Add your first entity" }).click();
+  await page.getByRole("button", { name: "More types…" }).click();
   const dialog = page.getByRole("dialog", { name: "Add entity" });
   await dialog.getByRole("combobox", { name: "Type" }).selectOption({ label: "Domain" });
   await dialog.getByRole("textbox", { name: "Value" }).fill(dnsDomain);
