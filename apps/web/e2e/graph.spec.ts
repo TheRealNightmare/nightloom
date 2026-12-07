@@ -86,7 +86,7 @@ test("add, connect and delete entities in a case graph", async ({ page }) => {
 
   // Empty state.
   await expect(page.getByRole("heading", { name: "This case is empty." })).toBeVisible();
-  await expect(page.getByText(/run Shuttles \(such as DNS\) on it/)).toBeVisible();
+  await expect(page.getByLabel("What do you want to look into?")).toBeVisible();
   await expect(summary).toHaveText("0 entities, 0 relationships");
   await expect(page.getByText("Demo data")).toHaveCount(0);
 
