@@ -91,6 +91,8 @@ export interface Case {
   allow_auto_pivot: boolean;
   /** Whether Shuttles may visit sites' public pages, like a browser; owners decide. */
   allow_site_visits: boolean;
+  /** Owners only: AI features may use only local model servers for this case. */
+  ai_local_only: boolean;
   status: CaseStatus;
   retention_days: number | null;
   created_by: string | null;
@@ -130,6 +132,7 @@ export interface CaseUpdate {
   allow_person_entities?: boolean;
   allow_auto_pivot?: boolean;
   allow_site_visits?: boolean;
+  ai_local_only?: boolean;
   retention_days?: number | null;
   change_reason?: string;
 }
@@ -211,6 +214,7 @@ export function isCase(value: unknown): value is Case {
     typeof value["allow_person_entities"] === "boolean" &&
     typeof value["allow_auto_pivot"] === "boolean" &&
     typeof value["allow_site_visits"] === "boolean" &&
+    typeof value["ai_local_only"] === "boolean" &&
     isStatus(value["status"]) &&
     (value["retention_days"] === null || typeof value["retention_days"] === "number") &&
     isString(value["updated_at"]) &&

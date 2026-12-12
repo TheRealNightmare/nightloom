@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useNavigate } from "react-router";
 
 import type { User } from "../api/client";
 import { useAuth } from "../auth/context";
@@ -23,6 +24,7 @@ export interface UserMenuProps {
  */
 export function UserMenu({ user }: UserMenuProps) {
   const { logout } = useAuth();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -141,6 +143,20 @@ export function UserMenu({ user }: UserMenuProps) {
             className="user-menu__list"
             onKeyDown={onMenuKeyDown}
           >
+            <li role="none">
+              <button
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                className="user-menu__item"
+                onClick={() => {
+                  setOpen(false);
+                  void navigate("/account/ai");
+                }}
+              >
+                AI providers
+              </button>
+            </li>
             <li role="none">
               <button
                 type="button"

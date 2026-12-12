@@ -17,6 +17,7 @@ import { clearCaseResultCache } from "../api/resultCache";
 import { Modal } from "../components/Modal";
 import {
   AutoPivotSwitch,
+  AiLocalOnlySwitch,
   SiteVisitsSwitch,
   LegalBasisFields,
   PersonEntitiesSwitch,
@@ -40,6 +41,7 @@ interface SettingsValues {
   allowPersonEntities: boolean;
   allowAutoPivot: boolean;
   allowSiteVisits: boolean;
+  aiLocalOnly: boolean;
   retentionDays: string;
 }
 
@@ -54,6 +56,7 @@ const SETTINGS_ERRORS_CLEARED_BY: Record<keyof SettingsValues, (keyof SettingsEr
   allowPersonEntities: [],
   allowAutoPivot: [],
   allowSiteVisits: [],
+  aiLocalOnly: [],
   retentionDays: ["retention_days"],
 };
 
@@ -72,6 +75,7 @@ function valuesOf(value: Case): SettingsValues {
     allowPersonEntities: value.allow_person_entities,
     allowAutoPivot: value.allow_auto_pivot,
     allowSiteVisits: value.allow_site_visits,
+    aiLocalOnly: value.ai_local_only,
     retentionDays: value.retention_days === null ? "" : String(value.retention_days),
   };
 }
@@ -94,6 +98,9 @@ function settingsChanges(original: Case, values: SettingsValues): CaseUpdate {
   }
   if (values.allowSiteVisits !== original.allow_site_visits) {
     changes.allow_site_visits = values.allowSiteVisits;
+  }
+  if (values.aiLocalOnly !== original.ai_local_only) {
+    changes.ai_local_only = values.aiLocalOnly;
   }
   const retention = values.retentionDays.trim() === "" ? null : Number(values.retentionDays);
   if (retention !== original.retention_days) changes.retention_days = retention;
@@ -233,6 +240,12 @@ function SettingsForm({ value, onSaved }: { value: Case; onSaved: (next: Case) =
           checked={values.allowSiteVisits}
           onChange={(next) => {
             set("allowSiteVisits", next);
+          }}
+        />
+        <AiLocalOnlySwitch
+          checked={values.aiLocalOnly}
+          onChange={(next) => {
+            set("aiLocalOnly", next);
           }}
         />
         <RetentionField

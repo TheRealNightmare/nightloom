@@ -47,6 +47,7 @@ const FIELD_LABELS: Record<string, string> = {
   allow_person_entities: "person entities setting",
   allow_auto_pivot: "auto-pivot setting",
   allow_site_visits: "website visits setting",
+  ai_local_only: "local AI models setting",
   retention_days: "retention period",
 };
 

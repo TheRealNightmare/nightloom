@@ -52,6 +52,14 @@ export const routes: RouteObject[] = [
         ],
       },
       {
+        path: "account/ai",
+        // The user's own AI providers: loaded on demand.
+        lazy: async () => ({
+          Component: (await import("../account/AiProvidersPage")).AiProvidersPage,
+        }),
+        hydrateFallbackElement: <Splash />,
+      },
+      {
         // Global admins only; everyone else gets "Page not found".
         path: "admin",
         element: <RequireAdmin />,

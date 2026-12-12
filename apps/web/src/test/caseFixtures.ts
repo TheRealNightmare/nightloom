@@ -81,6 +81,7 @@ export function makeCase(overrides: Partial<Case> = {}): Case {
     allow_person_entities: false,
     allow_auto_pivot: false,
     allow_site_visits: false,
+    ai_local_only: false,
     status: "open",
     retention_days: null,
     created_by: TEST_USER.id,

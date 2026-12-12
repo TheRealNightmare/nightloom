@@ -95,6 +95,19 @@ describe("settings form", () => {
     expect(await screen.findByRole("switch", { name: "Allow website visits" })).toBeChecked();
   });
 
+  it("limits the case to local AI models", async () => {
+    await openSettings();
+    const toggle = screen.getByRole("switch", { name: "Local AI models only" });
+    expect(toggle).not.toBeChecked();
+    expect(toggle).toHaveAccessibleDescription(/never to a cloud provider/);
+    await userEvent.click(toggle);
+    await save();
+    await waitFor(() => {
+      expect(patches()).toEqual([{ ai_local_only: true }]);
+    });
+    expect(await screen.findByRole("switch", { name: "Local AI models only" })).toBeChecked();
+  });
+
   it("saves retention without asking for a reason", async () => {
     await openSettings();
     await userEvent.type(screen.getByLabelText(/Retention/), "365");
