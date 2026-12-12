@@ -198,6 +198,9 @@ services:
       NIGHTLOOM_S3_BUCKET: ${NIGHTLOOM_S3_BUCKET}
       NIGHTLOOM_S3_REGION: ${NIGHTLOOM_S3_REGION:-us-east-1}
       NIGHTLOOM_COOKIE_SECURE: ${NIGHTLOOM_COOKIE_SECURE:-false}
+      # Encrypts users' AI keys (the API encrypts, only the worker decrypts).
+      NIGHTLOOM_AI_SECRET: ${NIGHTLOOM_AI_SECRET:-}
+      NIGHTLOOM_AI_LOCAL_URLS: ${NIGHTLOOM_AI_LOCAL_URLS:-}
       # Trust X-Forwarded-For / X-Forwarded-Proto only from the `web` proxy's
       # fixed address (see `networks` below), so the API sees the real client
       # IP behind nginx while a client cannot spoof it. Never "*".
@@ -273,6 +276,9 @@ services:
       NIGHTLOOM_HIBP_API_KEY: ${NIGHTLOOM_HIBP_API_KEY:-}
       # An optional GitHub token for the GitHub Shuttles (60 requests an hour without).
       NIGHTLOOM_GITHUB_TOKEN: ${NIGHTLOOM_GITHUB_TOKEN:-}
+      # Users' AI keys: decrypted here, right before a request to their provider.
+      NIGHTLOOM_AI_SECRET: ${NIGHTLOOM_AI_SECRET:-}
+      NIGHTLOOM_AI_LOCAL_URLS: ${NIGHTLOOM_AI_LOCAL_URLS:-}
     # The default network, and the internal one the browser service is on.
     networks:
       - default

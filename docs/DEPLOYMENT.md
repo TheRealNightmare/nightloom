@@ -237,6 +237,19 @@ make up
 
 Like the HIBP key, it stays in the worker's environment: never stored with a case, logged or shown. A malformed token stops the worker at start with a message naming the variable; one GitHub refuses fails the job with a note.
 
+## AI providers
+
+Each user adds their own model provider and API key (*Settings → AI providers* in the web app); Nightloom has no shared key. The keys are encrypted with `NIGHTLOOM_AI_SECRET`, which `make secrets` generates. Without it nobody can add a provider. If you set it by hand, use at least 32 random characters, for example `openssl rand -hex 32`, and keep it with the rest of `.env`: changing or losing it makes the stored keys unreadable, and users must enter them again.
+
+To let users run models on your own hardware, list the base URLs of your OpenAI-compatible model servers. Only these may be private addresses:
+
+```sh
+NIGHTLOOM_AI_LOCAL_URLS=http://ollama:11434/v1,http://192.168.1.20:1234/v1
+make up
+```
+
+A model server in another Compose project or on the host must be reachable from the worker container (join its network, or use the host's address). Requests to cloud providers go out from the worker, like Shuttles' requests.
+
 ## Small hosts and Raspberry Pi
 
 A **Raspberry Pi 4B with 8 GB** runs Nightloom for a small team, with these settings:

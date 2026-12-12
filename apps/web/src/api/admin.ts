@@ -66,6 +66,10 @@ export const AUDIT_ACTIONS = [
   "ct_watch.delete",
   "ct_alert.create",
   "ct_alert.acknowledge",
+  "ai_provider.create",
+  "ai_provider.update",
+  "ai_provider.delete",
+  "ai_provider.test",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

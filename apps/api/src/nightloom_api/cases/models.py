@@ -133,6 +133,8 @@ class Case(Base):
     allow_auto_pivot: Mapped[bool] = mapped_column(default=False, server_default=false())
     # Whether Shuttles may visit sites' public pages, like a browser (owners turn it on).
     allow_site_visits: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # Owners only: whether AI features may use only local model servers (no cloud provider).
+    ai_local_only: Mapped[bool] = mapped_column(default=False, server_default=false())
     status: Mapped[CaseStatus] = mapped_column(
         Enum(CaseStatus, name="case_status", values_callable=_values, validate_strings=True),
         default=CaseStatus.OPEN,

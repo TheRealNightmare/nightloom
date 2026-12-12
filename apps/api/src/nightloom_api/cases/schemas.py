@@ -126,6 +126,7 @@ NOT_NULLABLE = frozenset(
         "allow_person_entities",
         "allow_auto_pivot",
         "allow_site_visits",
+        "ai_local_only",
     }
 )
 
@@ -150,6 +151,8 @@ class CaseUpdate(BaseModel):
     allow_auto_pivot: bool | None = None
     # Owners only: whether Shuttles may visit sites' public pages, like a browser.
     allow_site_visits: bool | None = None
+    # Owners only: whether AI features may send this case's data only to local model servers.
+    ai_local_only: bool | None = None
     retention_days: RetentionDays | None = None
     change_reason: ChangeReason | None = None
 
@@ -198,6 +201,7 @@ class CaseOut(BaseModel):
     allow_person_entities: bool
     allow_auto_pivot: bool
     allow_site_visits: bool
+    ai_local_only: bool
     status: CaseStatus
     retention_days: int | None
     created_by: uuid.UUID | None

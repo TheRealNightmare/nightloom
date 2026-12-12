@@ -21,6 +21,7 @@ from nightloom_api.jobs.queue import CeleryJobQueue
 from nightloom_api.logging import configure_logging
 from nightloom_api.request_id import RequestIdMiddleware
 from nightloom_api.routers import (
+    ai,
     audit,
     auth,
     cases,
@@ -108,6 +109,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(monitoring.alerts_router, prefix=resolved.api_prefix)
     app.include_router(changes.router, prefix=resolved.api_prefix)
     app.include_router(schedules.router, prefix=resolved.api_prefix)
+    app.include_router(ai.router, prefix=resolved.api_prefix)
     return app
 
 

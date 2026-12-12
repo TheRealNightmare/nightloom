@@ -445,6 +445,9 @@ class _SentQueue:
     async def enqueue_check(self, verification_id: uuid.UUID) -> None:
         self.checks.append(verification_id)
 
+    async def enqueue_ai_test(self, provider_id: uuid.UUID) -> None:
+        del provider_id
+
     def close(self) -> None:
         pass
 

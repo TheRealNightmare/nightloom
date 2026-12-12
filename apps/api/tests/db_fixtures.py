@@ -55,6 +55,7 @@ class RecordingJobQueue:
     def __init__(self) -> None:
         self.sent: list[tuple[uuid.UUID, int]] = []
         self.checks: list[uuid.UUID] = []
+        self.ai_tests: list[uuid.UUID] = []
         self.fail = False
 
     async def enqueue(self, job_id: uuid.UUID, *, timeout_seconds: int) -> None:
@@ -66,6 +67,11 @@ class RecordingJobQueue:
         if self.fail:
             raise ConnectionError("broker unavailable")
         self.checks.append(verification_id)
+
+    async def enqueue_ai_test(self, provider_id: uuid.UUID) -> None:
+        if self.fail:
+            raise ConnectionError("broker unavailable")
+        self.ai_tests.append(provider_id)
 
     def close(self) -> None:
         pass

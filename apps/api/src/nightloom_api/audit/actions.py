@@ -69,6 +69,13 @@ class AuditAction(StrEnum):
     CT_WATCH_DELETE = "ct_watch.delete"
     CT_ALERT_CREATE = "ct_alert.create"
     CT_ALERT_ACKNOWLEDGE = "ct_alert.acknowledge"
+    # AI providers: each user adds, changes and removes their own (the key is
+    # never recorded, only its preset, host and model); the worker
+    # (system:ai-test) records each connection test.
+    AI_PROVIDER_CREATE = "ai_provider.create"
+    AI_PROVIDER_UPDATE = "ai_provider.update"
+    AI_PROVIDER_DELETE = "ai_provider.delete"
+    AI_PROVIDER_TEST = "ai_provider.test"
 
 
 class AuditOutcome(StrEnum):
@@ -94,3 +101,4 @@ class TargetType(StrEnum):
     OWNERSHIP = "ownership"
     CT_WATCH = "ct_watch"
     CT_ALERT = "ct_alert"
+    AI_PROVIDER = "ai_provider"
