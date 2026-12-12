@@ -222,6 +222,18 @@ describe("describeAuditEvent", () => {
     ],
     [ev("ct_alert.acknowledge", { alerts: 3 }), "marked 3 certificate alerts seen"],
     [
+      ev("ai_provider.create", { label: "Work", host: "api.openai.com", preset: "openai" }),
+      "added the AI provider Work (api.openai.com)",
+    ],
+    [
+      ev(
+        "ai_provider.test",
+        { label: "Work", host: "api.openai.com", error: "The provider refused the key." },
+        { outcome: "failure" },
+      ),
+      "tested the AI provider Work (api.openai.com): The provider refused the key.",
+    ],
+    [
       ev("result_cache.clear", { shuttle: "all", deleted: 2 }, { case_id: "c-1" }),
       "cleared the case's cached Shuttle results",
     ],

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 # Registers audit_events, users, sessions, cases, case_members, jobs, graph_layouts and
 # saved_views on Base.metadata.
+import nightloom_api.ai.models
 import nightloom_api.audit.models
 import nightloom_api.auth.models
 import nightloom_api.cases.models

@@ -74,6 +74,7 @@ from nightloom_api.infra.storage import Storage
 from nightloom_api.jobs import deadlines, result_cache
 from nightloom_api.jobs.models import Job, JobStatus
 from nightloom_api.jobs.queue import (
+    AI_TEST_TASK_NAME,
     CHECK_TASK_NAME,
     TASK_NAME,
     CeleryJobQueue,
@@ -86,6 +87,7 @@ from nightloom_api.scans import schedules
 from nightloom_api.scans import service as scans
 from nightloom_sdk.meta import MAX_TIMEOUT_SECONDS
 from nightloom_sdk.registry import RegistryError, default_registry
+from nightloom_worker.ai import run_provider_test
 from nightloom_worker.loop import run_bounded
 from nightloom_worker.ownership import check_verification, default_prover
 from nightloom_worker.runner import (
@@ -302,6 +304,25 @@ def check_ownership_task(verification_id: str) -> str | None:
         logger.error("Ignoring a check with an invalid verification ID.")
         return None
     return run_bounded(_check_ownership(get_settings(), parsed))
+
+
+async def _test_ai_provider(settings: Settings, provider_id: uuid.UUID) -> str | None:
+    engine = db_infra.create_engine(settings)
+    try:
+        return await run_provider_test(db_infra.create_sessionmaker(engine), settings, provider_id)
+    finally:
+        await bounded(engine.dispose(), CLOSE_SECONDS, "Closing the database engine")
+
+
+@app.task(name=AI_TEST_TASK_NAME, acks_late=True)
+def test_ai_provider_task(provider_id: str) -> str | None:
+    """Test one user's AI provider (list its models). The argument is its ID."""
+    try:
+        parsed = uuid.UUID(provider_id)
+    except (TypeError, ValueError):
+        logger.error("Ignoring an AI provider test with an invalid ID.")
+        return None
+    return run_bounded(_test_ai_provider(get_settings(), parsed))
 
 
 # --- the main process: time limits and lost workers -----------------------------------------

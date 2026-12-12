@@ -57,6 +57,10 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "ct_watch.delete": "Certificate watch removed",
   "ct_alert.create": "New certificates found",
   "ct_alert.acknowledge": "Certificate alerts marked seen",
+  "ai_provider.create": "AI provider added",
+  "ai_provider.update": "AI provider changed",
+  "ai_provider.delete": "AI provider removed",
+  "ai_provider.test": "AI provider tested",
 };
 
 /** `reason` codes of failed sign-ins and admin actions. */
@@ -211,6 +215,21 @@ export function describeAuditEvent(event: AuditEvent, users: readonly User[] = [
     case "ct_alert.create":
     case "ct_alert.acknowledge":
       return describeEvent(event);
+    case "ai_provider.create":
+    case "ai_provider.update":
+    case "ai_provider.delete":
+    case "ai_provider.test": {
+      // Never a key: the preset's name, the host and the model.
+      const label = text(details["label"]) ?? "an AI provider";
+      const host = text(details["host"]);
+      const where = host === null ? "" : ` (${host})`;
+      if (event.action === "ai_provider.create") return `added the AI provider ${label}${where}`;
+      if (event.action === "ai_provider.delete") return `removed the AI provider ${label}${where}`;
+      if (event.action === "ai_provider.update") return `changed the AI provider ${label}${where}`;
+      return event.outcome === "success"
+        ? `tested the AI provider ${label}${where}: it works`
+        : `tested the AI provider ${label}${where}: ${text(details["error"]) ?? "it failed"}`;
+    }
     case "result_cache.clear": {
       if (event.case_id !== null) return describeEvent(event);
       const shuttle = text(details["shuttle"]);

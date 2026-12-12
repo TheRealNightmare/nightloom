@@ -120,7 +120,10 @@ A simpler interface in *warm clay*, following Shneiderman's eight golden rules (
 
 ## Next: M6 — AI analyst
 
-- [ ] AI analyst (bring your own key via LiteLLM, Ollama support)
+- [ ] AI analyst (bring your own key, local model servers such as Ollama)
+  - [x] Providers and keys: each user's own, encrypted, tested by the worker (API)
+  - [ ] Settings page for providers
+  - [ ] First AI feature: a case summary
 - [ ] Agent mode
 - [ ] Multilingual entity extraction (including Bangla)
 
