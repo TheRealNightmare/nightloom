@@ -208,7 +208,7 @@ Twenty are passive: they ask third parties and never contact the target (`typosq
 - **Graph investigations** — entities and relationships stored in Neo4j and explored in a React + Sigma.js graph UI.
 - **Shuttles** — a plugin system; each Shuttle queries one data source and turns results into entities and links.
 - **Timeline, map, change diffs and scheduled monitoring** — see what changed, when and where.
-- **AI analyst** — bring your own API key (OpenAI, Anthropic, Gemini, Mistral, Groq, DeepSeek, OpenRouter or any OpenAI-compatible API) or a local model server such as Ollama. Keys belong to each user only and are encrypted at rest. *Providers, keys and their settings page (account menu → AI providers) are in; the first AI feature comes next.*
+- **AI analyst** — bring your own API key (OpenAI, Anthropic, Gemini, Mistral, Groq, DeepSeek, OpenRouter or any OpenAI-compatible API) or a local model server such as Ollama. Keys belong to each user only and are encrypted at rest. *In now: providers and keys (account menu → AI providers) and **case summaries** (Graph tab → AI summary), which never send person-related data.*
 - **Ariadne's Thread** — find how two entities are connected.
 - **Evidence capture** — stored artifacts with cryptographic hashes.
 - **Patterns** — reusable investigation playbooks.

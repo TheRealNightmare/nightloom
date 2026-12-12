@@ -7,6 +7,7 @@ import pytest
 from neo4j import AsyncTransaction
 from neo4j.exceptions import ConstraintError, DriverError
 
+from nightloom_api.ai.summary import build_messages, read_case_graph
 from nightloom_api.config import Settings
 from nightloom_api.graph import repository, schema
 from nightloom_api.graph.repository import (
@@ -513,3 +514,18 @@ async def test_unreachable_neo4j_raises_driver_errors(
             await GraphRepository(driver).get_graph(uuid.uuid4())
     finally:
         await driver.close()
+
+
+async def test_an_ai_summary_reads_no_person_data(graph_repo: TrackingGraphRepository) -> None:
+    case_id = graph_repo.new_case()
+    domain = await add(graph_repo, case_id, E.DOMAIN, "example.org")
+    ip = await add(graph_repo, case_id, E.IP_ADDRESS, "192.0.2.10")
+    email = await add(graph_repo, case_id, E.EMAIL, "jane@example.org")
+    await graph_repo.upsert_relationship(case_id, R.RESOLVES_TO, domain.key, ip.key, manual())
+    await graph_repo.upsert_relationship(case_id, R.HAS_EMAIL, domain.key, email.key, manual())
+    graph = await read_case_graph(graph_repo, case_id)
+    assert sorted(e.value for e in graph.entities) == ["192.0.2.10", "example.org"]
+    assert [r.type for r in graph.relationships] == [R.RESOLVES_TO]
+    assert graph.person_entities == 1
+    text = build_messages(graph).messages[1].content
+    assert "jane" not in text

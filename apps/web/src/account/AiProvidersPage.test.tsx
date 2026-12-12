@@ -244,6 +244,31 @@ describe("AI providers page", () => {
     );
   });
 
+  it("shows this month's usage", async () => {
+    providers = [provider({ test_status: "ok" })];
+    api.on("GET", "/me/ai-usage", () =>
+      json({
+        since: "2026-12-01T00:00:00Z",
+        items: [
+          {
+            feature: "case_summary",
+            preset: "openai",
+            preset_title: "OpenAI",
+            model: "gpt-test",
+            requests: 3,
+            input_tokens: 1200,
+            output_tokens: 300,
+          },
+        ],
+      }),
+    );
+    await openPage();
+    const usage = await screen.findByRole("region", { name: "Used this month" });
+    expect(usage).toHaveTextContent(
+      "Case summaries with OpenAI · gpt-test: 3 requests, 1,200 tokens in, 300 out.",
+    );
+  });
+
   it("says when AI is not set up on the server", async () => {
     presets = { ...PRESETS, enabled: false };
     await openPage();

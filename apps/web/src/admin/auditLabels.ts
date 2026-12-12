@@ -61,6 +61,7 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "ai_provider.update": "AI provider changed",
   "ai_provider.delete": "AI provider removed",
   "ai_provider.test": "AI provider tested",
+  "ai_summary.create": "AI summary asked for",
 };
 
 /** `reason` codes of failed sign-ins and admin actions. */
@@ -214,6 +215,7 @@ export function describeAuditEvent(event: AuditEvent, users: readonly User[] = [
     case "ct_watch.delete":
     case "ct_alert.create":
     case "ct_alert.acknowledge":
+    case "ai_summary.create":
       return describeEvent(event);
     case "ai_provider.create":
     case "ai_provider.update":

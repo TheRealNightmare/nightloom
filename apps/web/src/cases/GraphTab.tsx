@@ -55,6 +55,10 @@ import { useCaseRuns, type RunOptions } from "./graph/useCaseRuns";
 
 // sigma and graphology are loaded only when there is a graph to draw.
 const GraphView = lazy(() => import("../graph/GraphView"));
+// Opened on demand; most visits never do.
+const SummaryPanel = lazy(() =>
+  import("./summary/SummaryPanel").then((module) => ({ default: module.SummaryPanel })),
+);
 
 /** How long a finished job's results stay highlighted in the graph. */
 export const PULSE_MS = 4000;
@@ -97,6 +101,7 @@ export function GraphTab() {
   const [revision, setRevision] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [jobsOpen, setJobsOpen] = useState(false);
+  const [summaryOpen, setSummaryOpen] = useState(false);
   const [pulse, setPulse] = useState<ReadonlySet<string> | null>(null);
   // Filters live in the query string: shareable, and they survive a reload.
   const [filters, updateFilters] = useUrlFilters();
@@ -417,6 +422,19 @@ export function GraphTab() {
       )}
     </button>
   );
+  const summaryButton = (
+    <button
+      type="button"
+      className="button"
+      aria-expanded={summaryOpen}
+      aria-controls="case-summary"
+      onClick={() => {
+        setSummaryOpen((open) => !open);
+      }}
+    >
+      AI summary
+    </button>
+  );
   const addEntityButton = canEdit && (
     <button
       type="button"
@@ -524,6 +542,21 @@ export function GraphTab() {
         </div>
       )}
 
+      {summaryOpen && !empty && (
+        <div id="case-summary">
+          <Suspense fallback={<Loading label="Loading the summary…" />}>
+            <SummaryPanel
+              caseId={caseId}
+              canRequest={can(current.my_role, "run_shuttles")}
+              localOnly={current.ai_local_only}
+              onClose={() => {
+                setSummaryOpen(false);
+              }}
+            />
+          </Suspense>
+        </div>
+      )}
+
       {empty ? (
         <FirstSteps
           canEdit={canEdit}
@@ -557,9 +590,10 @@ export function GraphTab() {
             toolbar={
               <>
                 {summaryText}
-                {addEntityButton && (
-                  <div className="button-row case-graph__actions">{addEntityButton}</div>
-                )}
+                <div className="button-row case-graph__actions">
+                  {summaryButton}
+                  {addEntityButton}
+                </div>
               </>
             }
             moreTools={moreActions}

@@ -70,6 +70,7 @@ export const AUDIT_ACTIONS = [
   "ai_provider.update",
   "ai_provider.delete",
   "ai_provider.test",
+  "ai_summary.create",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

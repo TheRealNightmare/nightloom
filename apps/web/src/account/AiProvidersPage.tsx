@@ -16,6 +16,7 @@ import { RequestAbortedError } from "../api/client";
 import { useDocumentTitle } from "../app/documentTitle";
 import { describeCaseError } from "../cases/errors";
 import { LoadError, Loading } from "../cases/Feedback";
+import { AiUsage } from "./AiUsage";
 import { Modal } from "../components/Modal";
 import {
   AI_NOT_SET_UP,
@@ -172,6 +173,7 @@ export function AiProvidersPage() {
           ))}
         </ul>
       )}
+      {items.length > 0 && <AiUsage />}
       {presets !== null && providers !== null && presets.enabled && (
         <AddProvider
           presets={presets}

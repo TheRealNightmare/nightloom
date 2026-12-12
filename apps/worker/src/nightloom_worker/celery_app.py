@@ -64,6 +64,7 @@ from redis.exceptions import LockError, RedisError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from nightloom_api.ai import summary as ai_summary
 from nightloom_api.auth import clock
 from nightloom_api.config import Settings, get_settings
 from nightloom_api.evidence import S3EvidenceStore
@@ -74,6 +75,7 @@ from nightloom_api.infra.storage import Storage
 from nightloom_api.jobs import deadlines, result_cache
 from nightloom_api.jobs.models import Job, JobStatus
 from nightloom_api.jobs.queue import (
+    AI_SUMMARY_TASK_NAME,
     AI_TEST_TASK_NAME,
     CHECK_TASK_NAME,
     TASK_NAME,
@@ -87,7 +89,12 @@ from nightloom_api.scans import schedules
 from nightloom_api.scans import service as scans
 from nightloom_sdk.meta import MAX_TIMEOUT_SECONDS
 from nightloom_sdk.registry import RegistryError, default_registry
-from nightloom_worker.ai import run_provider_test
+from nightloom_worker.ai import (
+    TOO_LONG,
+    fail_unfinished_summary,
+    run_case_summary,
+    run_provider_test,
+)
 from nightloom_worker.loop import run_bounded
 from nightloom_worker.ownership import check_verification, default_prover
 from nightloom_worker.runner import (
@@ -323,6 +330,45 @@ def test_ai_provider_task(provider_id: str) -> str | None:
         logger.error("Ignoring an AI provider test with an invalid ID.")
         return None
     return run_bounded(_test_ai_provider(get_settings(), parsed))
+
+
+async def _summarize_case(
+    settings: Settings, summary_id: uuid.UUID, *, abandoned: bool
+) -> str | None:
+    engine = db_infra.create_engine(settings)
+    driver = graph_infra.create_driver(settings)
+    sessionmaker = db_infra.create_sessionmaker(engine)
+    try:
+        if abandoned:
+            return await fail_unfinished_summary(sessionmaker, summary_id, TOO_LONG)
+        graph = GraphRepository(driver)
+        return await run_case_summary(
+            sessionmaker,
+            settings,
+            summary_id,
+            lambda case_id: ai_summary.read_case_graph(graph, case_id),
+        )
+    finally:
+        await bounded(driver.close(), CLOSE_SECONDS, "Closing the Neo4j driver")
+        await bounded(engine.dispose(), CLOSE_SECONDS, "Closing the database engine")
+
+
+@app.task(name=AI_SUMMARY_TASK_NAME, acks_late=True)
+def summarize_case_task(summary_id: str) -> str | None:
+    """Write one AI case summary. The argument is the summary's ID."""
+    try:
+        parsed = uuid.UUID(summary_id)
+    except (TypeError, ValueError):
+        logger.error("Ignoring an AI summary with an invalid ID.")
+        return None
+    settings = get_settings()
+    try:
+        return run_bounded(
+            _summarize_case(settings, parsed, abandoned=False), catch_soft_limit=True
+        )
+    except SoftTimeLimitExceeded:
+        logger.error("AI summary %s hit the worker's soft time limit.", parsed)
+        return run_bounded(_summarize_case(settings, parsed, abandoned=True))
 
 
 # --- the main process: time limits and lost workers -----------------------------------------

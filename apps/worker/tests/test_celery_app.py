@@ -17,7 +17,7 @@ from redis.asyncio import Redis
 
 from nightloom_api.config import Settings, get_settings
 from nightloom_api.jobs import result_cache
-from nightloom_api.jobs.queue import TASK_NAME
+from nightloom_api.jobs.queue import AI_SUMMARY_TASK_NAME, TASK_NAME
 from nightloom_worker import celery_app
 from support import TEST_DATABASE_URL, TEST_VALKEY_URL, graph_test_settings, run_in_thread
 
@@ -30,6 +30,22 @@ def test_task_is_registered_under_the_shared_name() -> None:
 
 def test_invalid_job_ids_are_ignored() -> None:
     assert celery_app.run_job_task.run("not-a-uuid") is None
+
+
+def test_summaries_fail_cleanly_at_the_soft_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert AI_SUMMARY_TASK_NAME in celery_app.app.tasks
+    assert celery_app.summarize_case_task.run("not-a-uuid") is None
+    calls: list[bool] = []
+
+    async def fake(settings: Settings, summary_id: uuid.UUID, *, abandoned: bool) -> str | None:
+        calls.append(abandoned)
+        if not abandoned:
+            raise SoftTimeLimitExceeded
+        return "failed"
+
+    monkeypatch.setattr(celery_app, "_summarize_case", fake)
+    assert celery_app.summarize_case_task.run(str(uuid.uuid4())) == "failed"
+    assert calls == [False, True]
 
 
 def test_task_runs_the_job(monkeypatch: pytest.MonkeyPatch) -> None:
