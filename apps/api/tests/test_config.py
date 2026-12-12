@@ -22,6 +22,7 @@ REAL_SECRET_ENV = {
     "NIGHTLOOM_VALKEY_URL": "redis://:real-valkey-pw@cache:6379/0",
     "NIGHTLOOM_S3_ACCESS_KEY": "real-access-key",
     "NIGHTLOOM_S3_SECRET_KEY": "real-secret-key",
+    "NIGHTLOOM_AI_SECRET": "real-ai-secret-0123456789abcdef0123",
 }
 
 
@@ -131,6 +132,7 @@ def test_secret_values_include_url_passwords() -> None:
         valkey_url=SecretStr("redis://cache/0"),
         s3_access_key=SecretStr("ak"),
         s3_secret_key=SecretStr("sk"),
+        ai_secret=None,
     )
 
     assert set(settings.secret_values()) == {
@@ -142,6 +144,11 @@ def test_secret_values_include_url_passwords() -> None:
         "ak",
         "sk",
     }
+
+
+def test_secret_values_include_the_ai_secret() -> None:
+    secret = "ai-secret-0123456789abcdef0123456789"
+    assert secret in Settings(ai_secret=SecretStr(secret)).secret_values()
 
 
 def test_rejects_non_positive_timeout() -> None:

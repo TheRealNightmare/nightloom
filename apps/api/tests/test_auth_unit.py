@@ -268,6 +268,7 @@ PRODUCTION = {
     "valkey_url": SecretStr("redis://:real@cache/0"),
     "s3_access_key": SecretStr("real-ak"),
     "s3_secret_key": SecretStr("real-sk"),
+    "ai_secret": SecretStr("real-ai-secret-0123456789abcdef0123"),
 }
 
 
