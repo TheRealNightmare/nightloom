@@ -3382,6 +3382,102 @@ button.admiralty__code {
   font-size: 14px;
 }
 
+/* --- AI providers (account) ---------------------------------------------- */
+
+.ai-notice {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  background: var(--surface-2);
+  border-radius: var(--radius-control);
+  color: var(--text);
+}
+
+.ai-providers {
+  display: grid;
+  gap: 16px;
+  margin: 0 0 28px;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-provider {
+  display: grid;
+  gap: 10px;
+  padding: 20px 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+}
+
+.ai-provider__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.ai-provider__name {
+  margin: 0;
+  font-size: 18px;
+}
+
+.ai-provider__badge {
+  padding: 2px 10px;
+  background: var(--brass);
+  border-radius: var(--radius-round);
+  color: var(--on-brass);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ai-provider__status {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ai-provider__status[data-status="ok"] {
+  color: var(--ok);
+}
+
+.ai-provider__status[data-status="failed"] {
+  color: var(--danger);
+}
+
+.ai-provider__meta,
+.ai-provider__test {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.ai-provider__test[data-status="failed"] {
+  color: var(--danger);
+}
+
+.ai-provider__model {
+  display: grid;
+  gap: 6px;
+}
+
+.ai-provider__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ai-provider__row .field__input {
+  flex: 1;
+  min-width: min(220px, 100%);
+}
+
+.ai-add {
+  display: grid;
+  gap: 14px;
+  max-width: 560px;
+}
+
 /* --- Admin pages --------------------------------------------------------- */
 
 .user-status {

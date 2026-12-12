@@ -240,7 +240,7 @@ describe("signed in", () => {
     expect(trigger).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("analyst@example.org")).toBeVisible();
     expect(screen.getByRole("menu")).toBeVisible();
-    expect(screen.getByRole("menuitem", { name: "Change password" })).toHaveFocus();
+    expect(screen.getByRole("menuitem", { name: "AI providers" })).toHaveFocus();
   });
 
   it("shows the Nightloom version in the menu footer", async () => {
@@ -287,17 +287,20 @@ describe("user menu keyboard", () => {
     await renderSignedIn();
     userMenuButton().focus();
     await userEvent.keyboard("{ArrowDown}");
+    const ai = screen.getByRole("menuitem", { name: "AI providers" });
     const change = screen.getByRole("menuitem", { name: "Change password" });
     const signOut = screen.getByRole("menuitem", { name: "Sign out" });
+    expect(ai).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
     expect(change).toHaveFocus();
     await userEvent.keyboard("{ArrowDown}");
     expect(signOut).toHaveFocus();
     await userEvent.keyboard("{ArrowDown}");
-    expect(change).toHaveFocus();
+    expect(ai).toHaveFocus();
     await userEvent.keyboard("{ArrowUp}");
     expect(signOut).toHaveFocus();
     await userEvent.keyboard("{Home}");
-    expect(change).toHaveFocus();
+    expect(ai).toHaveFocus();
     await userEvent.keyboard("{End}");
     expect(signOut).toHaveFocus();
     await userEvent.keyboard("x");

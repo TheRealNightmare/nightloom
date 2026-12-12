@@ -230,6 +230,38 @@ export function SiteVisitsSwitch({
   );
 }
 
+export function AiLocalOnlySwitch({
+  checked,
+  onChange,
+}: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <div className="field">
+      <label className="switch">
+        <input
+          type="checkbox"
+          role="switch"
+          name="ai_local_only"
+          className="switch__input"
+          checked={checked}
+          aria-describedby="ai-local-only-hint"
+          onChange={(event) => {
+            onChange(event.target.checked);
+          }}
+        />
+        <span className="switch__track" aria-hidden="true" />
+        <span className="switch__label">Local AI models only</span>
+      </label>
+      <p className="field__hint" id="ai-local-only-hint">
+        Off by default. When on, AI features send this case's data only to model servers on this
+        server's own network, never to a cloud provider, whoever in the case uses them.
+      </p>
+    </div>
+  );
+}
+
 export function RetentionField({
   value,
   onChange,
