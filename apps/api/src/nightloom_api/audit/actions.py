@@ -77,6 +77,7 @@ class AuditAction(StrEnum):
     AI_PROVIDER_DELETE = "ai_provider.delete"
     AI_PROVIDER_TEST = "ai_provider.test"
     AI_SUMMARY_CREATE = "ai_summary.create"
+    AI_AGENT_ASK = "ai_agent.ask"
 
 
 class AuditOutcome(StrEnum):
@@ -104,3 +105,4 @@ class TargetType(StrEnum):
     CT_ALERT = "ct_alert"
     AI_PROVIDER = "ai_provider"
     AI_SUMMARY = "ai_summary"
+    AI_AGENT = "ai_agent"

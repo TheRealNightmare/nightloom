@@ -4054,24 +4054,37 @@ tr[data-active="false"] td:first-child {
   border-left-color: var(--copper);
 }
 
-/* ---- AI summary panel (Graph tab) ---- */
+/* ---- AI panel (Graph tab): summary and agent ---- */
 
-.summary-panel {
-  /* The summary reads top to bottom: no inner scrolling like the Jobs list. */
+.ai-panel {
+  /* Reads top to bottom: no inner scrolling like the Jobs list. */
   max-height: none;
 }
 
-.summary-panel__status,
-.summary-panel__hint,
-.summary-panel__using,
-.summary-panel__privacy,
-.summary-panel__meta {
+.ai-panel .jobs-panel__head {
+  align-items: center;
+}
+
+.ai-panel .jobs-panel__head .segmented {
+  margin-right: auto;
+}
+
+.ai-panel__view {
+  display: grid;
+  gap: 10px;
+}
+
+.ai-panel__status,
+.ai-panel__hint,
+.ai-panel__using,
+.ai-panel__privacy,
+.ai-panel__meta {
   margin: 0;
   color: var(--muted);
   font-size: 14px;
 }
 
-.summary-panel__privacy {
+.ai-panel__privacy {
   font-size: 13px;
 }
 
@@ -4082,16 +4095,99 @@ tr[data-active="false"] td:first-child {
   border-top: 1px solid var(--hair);
 }
 
-.summary-panel__ask {
+.ai-panel__ask {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   gap: 10px 14px;
 }
 
-.summary-panel__provider {
+.ai-panel__provider {
   margin: 0;
   min-width: 280px;
+}
+
+.agent__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px 16px;
+}
+
+.agent__picker {
+  margin: 0;
+  min-width: 280px;
+}
+
+.agent__messages {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 0 0;
+  list-style: none;
+  border-top: 1px solid var(--hair);
+}
+
+.agent__question {
+  margin: 0;
+  padding: 8px 12px;
+  background: var(--surface-2);
+  border-radius: var(--radius-control);
+  max-width: 72ch;
+}
+
+.agent__who {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.agent__answer {
+  display: grid;
+  gap: 6px;
+}
+
+.agent__proposals {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-proposal {
+  display: grid;
+  gap: 4px;
+  max-width: 72ch;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+
+.agent-proposal__title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.agent-proposal__reason,
+.agent-proposal__done {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.agent__ask {
+  display: grid;
+  gap: 8px;
+}
+
+.agent__ask .field {
+  margin: 0;
+  max-width: 72ch;
 }
 
 .summary-body {

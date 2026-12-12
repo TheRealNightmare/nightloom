@@ -75,6 +75,7 @@ from nightloom_api.infra.storage import Storage
 from nightloom_api.jobs import deadlines, result_cache
 from nightloom_api.jobs.models import Job, JobStatus
 from nightloom_api.jobs.queue import (
+    AI_AGENT_TASK_NAME,
     AI_SUMMARY_TASK_NAME,
     AI_TEST_TASK_NAME,
     CHECK_TASK_NAME,
@@ -91,7 +92,9 @@ from nightloom_sdk.meta import MAX_TIMEOUT_SECONDS
 from nightloom_sdk.registry import RegistryError, default_registry
 from nightloom_worker.ai import (
     TOO_LONG,
+    fail_unfinished_agent_reply,
     fail_unfinished_summary,
+    run_agent_reply,
     run_case_summary,
     run_provider_test,
 )
@@ -369,6 +372,42 @@ def summarize_case_task(summary_id: str) -> str | None:
     except SoftTimeLimitExceeded:
         logger.error("AI summary %s hit the worker's soft time limit.", parsed)
         return run_bounded(_summarize_case(settings, parsed, abandoned=True))
+
+
+async def _agent_reply(settings: Settings, message_id: uuid.UUID, *, abandoned: bool) -> str | None:
+    engine = db_infra.create_engine(settings)
+    driver = graph_infra.create_driver(settings)
+    sessionmaker = db_infra.create_sessionmaker(engine)
+    try:
+        if abandoned:
+            return await fail_unfinished_agent_reply(sessionmaker, message_id, TOO_LONG)
+        graph = GraphRepository(driver)
+        return await run_agent_reply(
+            sessionmaker,
+            settings,
+            message_id,
+            lambda case_id: ai_summary.read_case_graph(graph, case_id),
+            default_registry(),
+        )
+    finally:
+        await bounded(driver.close(), CLOSE_SECONDS, "Closing the Neo4j driver")
+        await bounded(engine.dispose(), CLOSE_SECONDS, "Closing the database engine")
+
+
+@app.task(name=AI_AGENT_TASK_NAME, acks_late=True)
+def agent_reply_task(message_id: str) -> str | None:
+    """Answer one question to the AI agent. The argument is the answer's ID."""
+    try:
+        parsed = uuid.UUID(message_id)
+    except (TypeError, ValueError):
+        logger.error("Ignoring an agent answer with an invalid ID.")
+        return None
+    settings = get_settings()
+    try:
+        return run_bounded(_agent_reply(settings, parsed, abandoned=False), catch_soft_limit=True)
+    except SoftTimeLimitExceeded:
+        logger.error("Agent answer %s hit the worker's soft time limit.", parsed)
+        return run_bounded(_agent_reply(settings, parsed, abandoned=True))
 
 
 # --- the main process: time limits and lost workers -----------------------------------------

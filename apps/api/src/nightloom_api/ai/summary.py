@@ -240,7 +240,7 @@ async def read_case_graph(graph: GraphRepository, case_id: uuid.UUID) -> CaseGra
     return CaseGraph(entities, relationships, counts.person_entities, capped)
 
 
-def _clean(text: str, limit: int = MAX_VALUE_CHARS) -> str:
+def clean_text(text: str, limit: int = MAX_VALUE_CHARS) -> str:
     """One line, short, and unable to close the data fence."""
     flat = " ".join(str(text).split()).replace("<", "(").replace(">", ")")
     return flat if len(flat) <= limit else flat[: limit - 1] + "…"
@@ -250,11 +250,11 @@ def _property_text(value: Any) -> str | None:
     if isinstance(value, bool):
         return "yes" if value else "no"
     if isinstance(value, int | float | str):
-        return _clean(str(value)) or None
+        return clean_text(str(value)) or None
     if isinstance(value, list) and value and all(isinstance(v, str | int | float) for v in value):
         shown = ", ".join(str(v) for v in value[:5])
         more = f" (+{len(value) - 5})" if len(value) > 5 else ""
-        return _clean(shown) + more
+        return clean_text(shown) + more
     return None
 
 
@@ -275,10 +275,11 @@ def _day(moment: datetime) -> str:
     return moment.date().isoformat()
 
 
-def _entity_line(entity: EntityRecord) -> str:
+def _entity_line(entity: EntityRecord, *, with_key: bool = False) -> str:
     seen = entity.provenance
+    key = f"[{clean_text(entity.key, 300)}] " if with_key else ""
     line = (
-        f"- {entity.type.value} {_clean(entity.value, 200)} "
+        f"- {key}{entity.type.value} {clean_text(entity.value, 200)} "
         f"(seen {_day(seen.first_seen)} to {_day(seen.last_seen)}, "
         f"{seen.observation_count}x, sources {', '.join(seen.sources) or 'none'}, "
         f"confidence {seen.max_confidence:.1f}"
@@ -287,24 +288,42 @@ def _entity_line(entity: EntityRecord) -> str:
     return f"{line}; {properties})" if properties else f"{line})"
 
 
-def build_messages(graph: CaseGraph) -> Request:
-    """The request for a summary: the instructions, then as much of the case as fits."""
+@dataclass(frozen=True, slots=True)
+class CaseData:
+    """The case as text: the ``<case_data>`` block, and what went into it."""
+
+    text: str
+    # Sent entities: the key as written in the text → the entity.
+    sent: dict[str, EntityRecord]
+    relationships: int
+    truncated: bool
+
+
+def case_data(
+    graph: CaseGraph, *, with_keys: bool = False, budget: int = MAX_DATA_CHARS
+) -> CaseData:
+    """As much of the case as fits in ``budget`` characters, fenced as data.
+
+    With ``with_keys`` each entity line starts with its key in brackets, so a
+    model can name entities exactly (the agent's proposals).
+    """
     # Most observed first, then most recent: the core of the case before its fringe.
     ordered = sorted(
         graph.entities,
         key=lambda e: (-e.provenance.observation_count, -e.provenance.last_seen.timestamp(), e.key),
     )
-    budget = MAX_DATA_CHARS
     entity_budget = budget * 2 // 3
     lines: list[str] = []
     values: dict[str, str] = {}
+    sent: dict[str, EntityRecord] = {}
     used = 0
     for entity in ordered:
-        line = _entity_line(entity)
+        line = _entity_line(entity, with_key=with_keys)
         if used + len(line) + 1 > entity_budget:
             break
         lines.append(line)
-        values[entity.key] = _clean(entity.value, 200)
+        values[entity.key] = clean_text(entity.value, 200)
+        sent[clean_text(entity.key, 300)] = entity
         used += len(line) + 1
     relationship_lines: list[str] = []
     skipped_relationships = 0
@@ -330,12 +349,17 @@ def build_messages(graph: CaseGraph) -> Request:
         header.append(
             f"{graph.person_entities} person-related entities are in the case but never shared."
         )
-    body = "\n".join(
+    described = (
+        "Entities ([key] type value, sightings, sources, properties):"
+        if with_keys
+        else "Entities (type value, sightings, sources, properties):"
+    )
+    text = "\n".join(
         [
             "<case_data>",
             *header,
             "",
-            "Entities (type value, sightings, sources, properties):",
+            described,
             *lines,
             "",
             "Relationships (source TYPE target):",
@@ -343,14 +367,20 @@ def build_messages(graph: CaseGraph) -> Request:
             "</case_data>",
         ]
     )
+    return CaseData(text, sent, len(relationship_lines), truncated)
+
+
+def build_messages(graph: CaseGraph) -> Request:
+    """The request for a summary: the instructions, then as much of the case as fits."""
+    data = case_data(graph)
     return Request(
         messages=[
             Message("system", SYSTEM_PROMPT),
-            Message("user", body),
+            Message("user", data.text),
         ],
-        entities=len(lines),
-        relationships=len(relationship_lines),
-        truncated=truncated,
+        entities=len(data.sent),
+        relationships=data.relationships,
+        truncated=data.truncated,
     )
 
 
@@ -413,11 +443,14 @@ __all__ = [
     "STALE_TEXT",
     "SYSTEM_PROMPT",
     "TEMPERATURE",
+    "CaseData",
     "CaseGraph",
     "Request",
     "SummaryError",
     "build_messages",
+    "case_data",
     "clean_answer",
+    "clean_text",
     "finish",
     "is_stale",
     "list_summaries",

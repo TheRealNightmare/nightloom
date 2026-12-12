@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import type { AiProvider } from "../../api/ai";
 import type { AiSummary } from "../../api/aiSummaries";
-import { basisText, bylineText, summaryBlocks, usableProviders } from "./summaryText";
+import {
+  basisText,
+  bylineText,
+  proposalStatusText,
+  proposalText,
+  summaryBlocks,
+  thinkingText,
+  usableProviders,
+} from "./aiText";
 
 const SUMMARY: AiSummary = {
   id: "s-1",
@@ -63,5 +71,22 @@ describe("summary texts", () => {
     const noModel = { ...base, id: "n", model: null };
     expect(usableProviders([cloud, local, noModel], false).map((p) => p.id)).toEqual(["c", "l"]);
     expect(usableProviders([cloud, local, noModel], true).map((p) => p.id)).toEqual(["l"]);
+  });
+});
+
+describe("agent texts", () => {
+  it("names a proposal's lookup and entities briefly", () => {
+    const base = { title: "DNS records", values: ["a.example.org"] };
+    expect(proposalText(base)).toBe("DNS records on a.example.org");
+    expect(proposalText({ ...base, values: ["a", "b"] })).toBe("DNS records on a and b");
+    expect(proposalText({ ...base, values: ["a", "b", "c", "d", "e"] })).toBe(
+      "DNS records on a, b, c and 2 more",
+    );
+    expect(proposalStatusText("proposed")).toBeNull();
+    expect(proposalStatusText("dismissed")).toBe("Dismissed.");
+    expect(thinkingText({ preset_title: "OpenAI", model: "gpt-test" })).toBe(
+      "Thinking with OpenAI · gpt-test…",
+    );
+    expect(thinkingText({ preset_title: null, model: null })).toBe("Thinking…");
   });
 });

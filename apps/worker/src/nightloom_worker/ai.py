@@ -17,16 +17,18 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from nightloom_api.ai import service, summary
+from nightloom_api.ai import agent, service, summary
 from nightloom_api.ai.client import MAX_RESPONSE_BYTES, Completion, LlmClient, LlmError, make_client
 from nightloom_api.ai.crypto import KeyDecryptionError, decrypt_key
-from nightloom_api.ai.models import AiProvider, AiSummary
+from nightloom_api.ai.models import AgentConversation, AgentMessage, AiProvider, AiSummary
 from nightloom_api.auth import clock
 from nightloom_api.auth.models import User
 from nightloom_api.cases.access import Capability, can, effective_role
 from nightloom_api.cases.models import Case, CaseMember
 from nightloom_api.config import Settings
+from nightloom_api.scans.profiles import list_profiles
 from nightloom_sdk.http import GuardedHTTPTransport, GuardTransport, ShuttleHttpClient, user_agent
+from nightloom_sdk.registry import ShuttleRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -147,12 +149,19 @@ class SummaryRefusedError(Exception):
 
 async def _may_still_ask(db: AsyncSession, row: AiSummary, case: Case) -> AiProvider:
     """The provider to use, if the requester and their provider may still write this summary."""
-    if row.requested_by is None or row.provider_id is None:
+    return await _still_allowed(db, row.requested_by, row.provider_id, case)
+
+
+async def _still_allowed(
+    db: AsyncSession, user_id: uuid.UUID | None, provider_id: uuid.UUID | None, case: Case
+) -> AiProvider:
+    """The provider, if its owner may still use AI in the case (else SummaryRefusedError)."""
+    if user_id is None or provider_id is None:
         raise SummaryRefusedError("The AI provider or its owner is gone.")
     member = await db.execute(
         select(User.role, User.is_active, CaseMember.role)
         .join(CaseMember, CaseMember.user_id == User.id)
-        .where(User.id == row.requested_by, CaseMember.case_id == case.id)
+        .where(User.id == user_id, CaseMember.case_id == case.id)
     )
     found = member.first()
     if (
@@ -163,8 +172,8 @@ async def _may_still_ask(db: AsyncSession, row: AiSummary, case: Case) -> AiProv
         raise SummaryRefusedError(
             "The member who asked for it may no longer run lookups in this case."
         )
-    provider = await db.get(AiProvider, row.provider_id)
-    if provider is None or provider.user_id != row.requested_by:
+    provider = await db.get(AiProvider, provider_id)
+    if provider is None or provider.user_id != user_id:
         raise SummaryRefusedError("The AI provider was removed.")
     if case.ai_local_only and not provider.local:
         raise SummaryRefusedError(summary.LOCAL_ONLY)
@@ -256,6 +265,124 @@ async def run_case_summary(
 TOO_LONG = "The provider took too long to answer. Try again, or a faster model."
 
 
+# --- the agent ---------------------------------------------------------------------------
+
+
+async def run_agent_reply(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    settings: Settings,
+    message_id: uuid.UUID,
+    read_graph: GraphReader,
+    registry: ShuttleRegistry,
+    http_factory: HttpFactory = summary_http,
+) -> str | None:
+    """Answer one queued question to the agent; returns the answer's new status."""
+    async with sessionmaker() as db:
+        row = await db.get(AgentMessage, message_id, with_for_update=True)
+        if row is None or row.role != "assistant" or row.status != "queued":
+            await db.rollback()
+            return None
+        conversation = await db.get(AgentConversation, row.conversation_id)
+        case = await db.get(Case, conversation.case_id) if conversation else None
+        if conversation is None or case is None:
+            await db.rollback()
+            return None
+        user_id, case_id = conversation.user_id, case.id
+        try:
+            provider = await _still_allowed(db, user_id, row.provider_id, case)
+        except SummaryRefusedError as refused:
+            await agent.finish(
+                db,
+                row,
+                user_id=user_id,
+                case_id=case_id,
+                data=None,
+                person_skipped=0,
+                completion=None,
+                reply=None,
+                error=str(refused),
+            )
+            await db.commit()
+            return row.status
+        history = [m for m in await agent.messages_of(db, conversation.id) if m.id != row.id]
+        # The question this answer is for is the last message before it.
+        question = ""
+        if history and history[-1].role == "user":
+            question = history.pop().content or ""
+        tools = agent.catalogue(
+            registry, await list_profiles(db), allow_site_visits=case.allow_site_visits
+        )
+        row.status = "running"
+        for message in history:
+            db.expunge(message)
+        db.expunge(provider)
+        await db.commit()
+    data: summary.CaseData | None = None
+    person_skipped = 0
+    completion: Completion | None = None
+    reply: agent.Reply | None = None
+    error: str | None = None
+    try:
+        graph = await read_graph(case_id)
+        person_skipped = graph.person_entities
+        request = agent.build_messages(graph, tools, history, question)
+        data = request.data
+        key = _key(settings, provider)
+        _check_local(settings, provider)
+        async with http_factory(provider.local) as http:
+            completion = await _client(provider, http, key).complete(
+                provider.model or "",
+                request.messages,
+                max_tokens=agent.MAX_ANSWER_TOKENS,
+                temperature=agent.TEMPERATURE,
+            )
+        reply = agent.parse_reply(completion.text, tools, data.sent)
+    except KeyDecryptionError:
+        error = KEY_UNREADABLE
+    except (LlmError, agent.AgentError) as failure:
+        error = str(failure)
+    except Exception as failure:
+        # Never the error's text: it could hold a request header or case data.
+        logger.error("Agent answer %s failed: %s", message_id, type(failure).__name__)
+        error = "The agent failed unexpectedly."
+    async with sessionmaker() as db:
+        current = await db.get(AgentMessage, message_id, with_for_update=True)
+        if current is None or current.status != "running":
+            await db.rollback()
+            return None
+        await agent.finish(
+            db,
+            current,
+            user_id=user_id,
+            case_id=case_id,
+            data=data,
+            person_skipped=person_skipped,
+            completion=completion,
+            reply=reply,
+            error=error,
+        )
+        await db.commit()
+        status = current.status
+    logger.info("Agent answer %s: %s.", message_id, status)
+    return status
+
+
+async def fail_unfinished_agent_reply(
+    sessionmaker: async_sessionmaker[AsyncSession], message_id: uuid.UUID, message: str
+) -> str | None:
+    """Record an answer its task gave up on (time limit) as failed, if still unfinished."""
+    async with sessionmaker() as db:
+        row = await db.get(AgentMessage, message_id, with_for_update=True)
+        if row is None or row.status not in {"queued", "running"}:
+            await db.rollback()
+            return None
+        row.status = "failed"
+        row.error = message
+        row.finished_at = clock.utcnow()
+        await db.commit()
+        return row.status
+
+
 async def fail_unfinished_summary(
     sessionmaker: async_sessionmaker[AsyncSession], summary_id: uuid.UUID, message: str
 ) -> str | None:
@@ -277,7 +404,9 @@ __all__ = [
     "GraphReader",
     "HttpFactory",
     "default_http",
+    "fail_unfinished_agent_reply",
     "fail_unfinished_summary",
+    "run_agent_reply",
     "run_case_summary",
     "run_provider_test",
     "summary_http",

@@ -39,6 +39,10 @@ AI_TEST_HARD_LIMIT_SECONDS = 90
 AI_SUMMARY_TASK_NAME = "nightloom.summarize_case"
 AI_SUMMARY_SOFT_LIMIT_SECONDS = 240
 AI_SUMMARY_HARD_LIMIT_SECONDS = 300
+# Answering a question to the AI agent: reading the graph and one request to the provider.
+AI_AGENT_TASK_NAME = "nightloom.agent_reply"
+AI_AGENT_SOFT_LIMIT_SECONDS = 240
+AI_AGENT_HARD_LIMIT_SECONDS = 300
 QUEUE_NAME = "shuttles"
 # The broker re-delivers a task not acknowledged within this time. It must be
 # longer than any task can run, or a long job would run twice.
@@ -90,6 +94,9 @@ class JobQueue(Protocol):
 
     async def enqueue_ai_summary(self, summary_id: uuid.UUID) -> None:
         """Ask the worker to write an AI case summary."""
+
+    async def enqueue_ai_agent(self, message_id: uuid.UUID) -> None:
+        """Ask the worker to answer a question to the AI agent."""
 
     def close(self) -> None:
         """Release connections."""
@@ -155,6 +162,19 @@ class CeleryJobQueue:
         )
         await anyio.to_thread.run_sync(send)
 
+    async def enqueue_ai_agent(self, message_id: uuid.UUID) -> None:
+        send = partial(
+            self._app.send_task,
+            AI_AGENT_TASK_NAME,
+            args=[str(message_id)],
+            queue=QUEUE_NAME,
+            soft_time_limit=AI_AGENT_SOFT_LIMIT_SECONDS,
+            time_limit=AI_AGENT_HARD_LIMIT_SECONDS,
+            retry=True,
+            retry_policy={"max_retries": 2, "interval_start": 0.2, "interval_step": 0.5},
+        )
+        await anyio.to_thread.run_sync(send)
+
     def close(self) -> None:
         self._app.close()
 
@@ -166,6 +186,9 @@ def get_job_queue(request: Request) -> JobQueue:
 
 
 __all__ = [
+    "AI_AGENT_HARD_LIMIT_SECONDS",
+    "AI_AGENT_SOFT_LIMIT_SECONDS",
+    "AI_AGENT_TASK_NAME",
     "AI_SUMMARY_HARD_LIMIT_SECONDS",
     "AI_SUMMARY_SOFT_LIMIT_SECONDS",
     "AI_SUMMARY_TASK_NAME",

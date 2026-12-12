@@ -4,6 +4,7 @@ import hashlib
 import json
 import uuid
 from collections.abc import Callable, Coroutine
+from datetime import timedelta
 from typing import Any
 
 import httpx
@@ -12,7 +13,7 @@ from pydantic import SecretStr
 from sqlalchemy import select
 
 from nightloom_api.ai import service, summary
-from nightloom_api.ai.models import AiProvider, AiSummary, AiUsage
+from nightloom_api.ai.models import AgentConversation, AgentMessage, AiProvider, AiSummary, AiUsage
 from nightloom_api.ai.summary import CaseGraph
 from nightloom_api.audit.models import AuditEvent
 from nightloom_api.audit.service import Actor
@@ -23,10 +24,13 @@ from nightloom_api.config import Settings
 from nightloom_api.graph.repository import EntityRecord, Provenance
 from nightloom_api.infra import Infra
 from nightloom_core.entities import EntityType, Sensitivity
+from nightloom_sdk.registry import default_registry
 from nightloom_worker.ai import (
     KEY_UNREADABLE,
     TOO_LONG,
+    fail_unfinished_agent_reply,
     fail_unfinished_summary,
+    run_agent_reply,
     run_case_summary,
     run_provider_test,
 )
@@ -416,3 +420,161 @@ async def test_a_summary_past_its_time_limit_is_recorded_as_failed(
     assert await fail_unfinished_summary(infra.sessionmaker, summary_id, TOO_LONG) == "failed"
     assert (await summary_row(infra, summary_id)).error == TOO_LONG
     assert await fail_unfinished_summary(infra.sessionmaker, summary_id, TOO_LONG) is None
+
+
+# --- the agent ---------------------------------------------------------------------------
+
+
+async def agent_case(
+    infra: Infra, make_user: UserFactory, *, role: CaseRole = CaseRole.EDITOR
+) -> tuple[uuid.UUID, uuid.UUID]:
+    """A case with a question to the agent; returns (the queued answer's ID, case ID)."""
+    summary_id, case_id = await summary_case(infra, make_user, role=role)
+    async with infra.sessionmaker() as db:
+        queued = await db.get(AiSummary, summary_id)
+        assert queued is not None
+        conversation = AgentConversation(
+            case_id=case_id, user_id=queued.requested_by, title="What hosts it?"
+        )
+        db.add(conversation)
+        await db.flush()
+        now = clock.utcnow()
+        db.add(
+            AgentMessage(
+                conversation_id=conversation.id,
+                role="user",
+                content="Earlier?",
+                created_at=now - timedelta(minutes=2),
+            )
+        )
+        db.add(
+            AgentMessage(
+                conversation_id=conversation.id,
+                role="assistant",
+                status="done",
+                content="Earlier answer.",
+                proposals=[],
+                created_at=now - timedelta(minutes=2),
+            )
+        )
+        db.add(
+            AgentMessage(
+                conversation_id=conversation.id,
+                role="user",
+                content="What hosts it?",
+                created_at=now,
+            )
+        )
+        reply = AgentMessage(
+            conversation_id=conversation.id,
+            role="assistant",
+            status="queued",
+            provider_id=queued.provider_id,
+            preset="openai",
+            model="gpt-test",
+            proposals=[],
+            created_at=now,
+        )
+        db.add(reply)
+        await db.commit()
+        return reply.id, case_id
+
+
+async def agent_row(infra: Infra, message_id: uuid.UUID) -> AgentMessage:
+    async with infra.sessionmaker() as db:
+        row = await db.get(AgentMessage, message_id)
+        assert row is not None
+        return row
+
+
+AGENT_ANSWER = json.dumps(
+    {
+        "answer": "## Hosting\n- example.org is hosted at one address.",
+        "proposals": [
+            {
+                "kind": "shuttle",
+                "name": "dns",
+                "entities": ["domain:example.org"],
+                "reason": "See its records.",
+            },
+            {"kind": "shuttle", "name": "gravatar", "entities": ["domain:example.org"]},
+        ],
+    }
+)
+
+
+async def test_the_agent_answers_and_proposes_checked_lookups(
+    infra: Infra, make_user: UserFactory
+) -> None:
+    message_id, case_id = await agent_case(infra, make_user)
+    requests: list[httpx.Request] = []
+    status = await run_agent_reply(
+        infra.sessionmaker,
+        settings_with(),
+        message_id,
+        graph_of(record("example.org"), person=1),
+        default_registry(),
+        chat(AGENT_ANSWER, requests),
+    )
+    assert status == "done"
+    sent = json.loads(requests[0].content)["messages"]
+    assert [m["role"] for m in sent] == ["system", "user", "assistant", "user"]
+    assert "[domain:example.org] domain example.org" in sent[0]["content"]
+    assert "- shuttle dns:" in sent[0]["content"]
+    assert "gravatar" not in sent[0]["content"]
+    assert sent[1]["content"] == "Earlier?"
+    assert json.loads(sent[2]["content"])["answer"] == "Earlier answer."
+    assert sent[3]["content"] == "What hosts it?"
+    row = await agent_row(infra, message_id)
+    assert row.content == "## Hosting\n- example.org is hosted at one address."
+    # The person-related Shuttle was not in the catalogue: its proposal is dropped.
+    assert [(p["name"], p["entities"], p["status"]) for p in row.proposals] == [
+        ("dns", ["domain:example.org"], "proposed")
+    ]
+    assert (row.entities_sent, row.person_skipped, row.input_tokens) == (1, 1, 420)
+    async with infra.sessionmaker() as db:
+        usage = list(await db.scalars(select(AiUsage)))
+    assert [(u.feature, u.case_id) for u in usage] == [("agent", case_id)]
+
+
+async def test_an_unreadable_answer_fails_but_counts(infra: Infra, make_user: UserFactory) -> None:
+    message_id, _ = await agent_case(infra, make_user)
+    status = await run_agent_reply(
+        infra.sessionmaker,
+        settings_with(),
+        message_id,
+        graph_of(record("example.org")),
+        default_registry(),
+        chat('{"answer": "", "proposals": []}'),
+    )
+    assert status == "failed"
+    row = await agent_row(infra, message_id)
+    assert row.error is not None
+    assert "not understood" in row.error
+    async with infra.sessionmaker() as db:
+        assert len(list(await db.scalars(select(AiUsage)))) == 1
+
+
+async def test_a_member_who_became_a_viewer_gets_no_answer(
+    infra: Infra, make_user: UserFactory
+) -> None:
+    message_id, _ = await agent_case(infra, make_user, role=CaseRole.VIEWER)
+    requests: list[httpx.Request] = []
+    status = await run_agent_reply(
+        infra.sessionmaker,
+        settings_with(),
+        message_id,
+        graph_of(record("example.org")),
+        default_registry(),
+        chat(AGENT_ANSWER, requests),
+    )
+    assert (status, requests) == ("failed", [])
+
+
+async def test_an_answer_past_its_time_limit_is_failed(
+    infra: Infra, make_user: UserFactory
+) -> None:
+    message_id, _ = await agent_case(infra, make_user)
+    assert await fail_unfinished_agent_reply(infra.sessionmaker, message_id, TOO_LONG) == "failed"
+    assert (await agent_row(infra, message_id)).error == TOO_LONG
+    assert await fail_unfinished_agent_reply(infra.sessionmaker, message_id, TOO_LONG) is None
