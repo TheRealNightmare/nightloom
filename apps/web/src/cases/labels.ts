@@ -212,6 +212,12 @@ export function describeEvent(event: AuditEvent, members: readonly Member[] = []
       const count = typeof details["alerts"] === "number" ? details["alerts"] : 1;
       return `marked ${String(count)} certificate alert${count === 1 ? "" : "s"} seen`;
     }
+    case "ai_summary.create": {
+      // The preset and model, never a key.
+      const model = text(details["model"]);
+      const where = details["local"] === true ? "a local model" : (text(details["host"]) ?? "AI");
+      return `asked ${where} for a case summary${model === null ? "" : ` (${model})`}`;
+    }
     case "authz.denied": {
       if (details["reason"] === "not_a_member") return "was refused access (not a member)";
       if (details["reason"] === "not_view_creator") {

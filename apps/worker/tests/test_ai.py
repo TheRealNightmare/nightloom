@@ -1,6 +1,7 @@
-"""The worker's test of a user's AI provider: decrypt, list models, record the outcome."""
+"""The worker's AI tasks: testing a user's provider, and writing a case summary."""
 
 import hashlib
+import json
 import uuid
 from collections.abc import Callable, Coroutine
 from typing import Any
@@ -10,14 +11,25 @@ import pytest
 from pydantic import SecretStr
 from sqlalchemy import select
 
-from nightloom_api.ai import service
-from nightloom_api.ai.models import AiProvider
+from nightloom_api.ai import service, summary
+from nightloom_api.ai.models import AiProvider, AiSummary, AiUsage
+from nightloom_api.ai.summary import CaseGraph
 from nightloom_api.audit.models import AuditEvent
 from nightloom_api.audit.service import Actor
+from nightloom_api.auth import clock
 from nightloom_api.auth.models import Role, User
+from nightloom_api.cases.models import Case, CaseMember, CaseRole, LegalBasis
 from nightloom_api.config import Settings
+from nightloom_api.graph.repository import EntityRecord, Provenance
 from nightloom_api.infra import Infra
-from nightloom_worker.ai import KEY_UNREADABLE, run_provider_test
+from nightloom_core.entities import EntityType, Sensitivity
+from nightloom_worker.ai import (
+    KEY_UNREADABLE,
+    TOO_LONG,
+    fail_unfinished_summary,
+    run_case_summary,
+    run_provider_test,
+)
 
 pytestmark = pytest.mark.db
 
@@ -166,3 +178,241 @@ async def test_only_a_provider_waiting_for_its_test(infra: Infra, make_user: Use
         await run_provider_test(infra.sessionmaker, settings_with(), uuid.uuid4(), http(handler))
         is None
     )
+
+
+# --- case summaries ----------------------------------------------------------------------
+
+ANSWER = "## Overview\nOne domain.\n## Notable findings\n- example.org resolves.\n"
+
+
+async def summary_case(
+    infra: Infra,
+    make_user: UserFactory,
+    *,
+    preset: str = "openai",
+    local_only: bool = False,
+    role: CaseRole = CaseRole.OWNER,
+) -> tuple[uuid.UUID, uuid.UUID]:
+    """A case with a queued summary by Ada; returns (summary ID, case ID)."""
+    provider_id = await provider(infra, make_user, preset=preset, status="ok")
+    async with infra.sessionmaker() as db:
+        row = await db.get(AiProvider, provider_id)
+        assert row is not None
+        row.model = "gpt-test"
+        case = Case(
+            title="Example review",
+            purpose="Map example.org for its owner.",
+            legal_basis=LegalBasis.OWNED_ASSETS,
+            ethics_ack_version="1",
+            ethics_ack_at=clock.utcnow(),
+            ai_local_only=local_only,
+            created_by=row.user_id,
+        )
+        db.add(case)
+        await db.flush()
+        db.add(CaseMember(case_id=case.id, user_id=row.user_id, role=role))
+        queued = AiSummary(
+            case_id=case.id,
+            requested_by=row.user_id,
+            provider_id=row.id,
+            preset=row.preset,
+            model="gpt-test",
+            local=row.local,
+        )
+        db.add(queued)
+        await db.commit()
+        return queued.id, case.id
+
+
+def graph_of(*entities: EntityRecord, person: int = 0) -> Any:
+    async def read(case_id: uuid.UUID) -> CaseGraph:
+        return CaseGraph(list(entities), [], person_entities=person)
+
+    return read
+
+
+def record(value: str) -> EntityRecord:
+    seen = clock.utcnow()
+    return EntityRecord(
+        key=f"domain:{value}",
+        type=EntityType.DOMAIN,
+        value=value,
+        sensitivity=Sensitivity.INFRASTRUCTURE,
+        provenance=Provenance(
+            first_seen=seen,
+            last_seen=seen,
+            observation_count=1,
+            sources=["shuttle:dns@1.0.0"],
+            max_confidence=0.9,
+            admiralty="A1",
+            evidence_refs=[],
+            note=None,
+        ),
+    )
+
+
+def chat(text: str = ANSWER, requests: list[httpx.Request] | None = None) -> Any:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if requests is not None:
+            requests.append(request)
+        return httpx.Response(
+            200,
+            json={
+                "model": "gpt-test-2026",
+                "choices": [{"message": {"content": text}}],
+                "usage": {"prompt_tokens": 420, "completion_tokens": 80},
+            },
+        )
+
+    return http(handler)
+
+
+async def summary_row(infra: Infra, summary_id: uuid.UUID) -> AiSummary:
+    async with infra.sessionmaker() as db:
+        row = await db.get(AiSummary, summary_id)
+        assert row is not None
+        return row
+
+
+async def test_a_summary_is_written_and_its_usage_kept(
+    infra: Infra, make_user: UserFactory
+) -> None:
+    summary_id, case_id = await summary_case(infra, make_user)
+    requests: list[httpx.Request] = []
+    status = await run_case_summary(
+        infra.sessionmaker,
+        settings_with(),
+        summary_id,
+        graph_of(record("example.org"), person=3),
+        chat(requests=requests),
+    )
+    assert status == "done"
+    sent = json.loads(requests[0].content)
+    assert str(requests[0].url) == "https://api.openai.com/v1/chat/completions"
+    assert requests[0].headers["authorization"] == f"Bearer {KEY}"
+    assert sent["model"] == "gpt-test"
+    assert "example.org" in sent["messages"][1]["content"]
+    # Not the case's title or purpose: free text that may name people.
+    assert "Example review" not in requests[0].content.decode()
+    assert "Map example.org" not in requests[0].content.decode()
+    row = await summary_row(infra, summary_id)
+    assert (row.status, row.body, row.error) == ("done", ANSWER.strip(), None)
+    assert (row.entities_sent, row.relationships_sent, row.person_skipped) == (1, 0, 3)
+    assert (row.input_tokens, row.output_tokens) == (420, 80)
+    assert row.started_at is not None
+    assert row.finished_at is not None
+    async with infra.sessionmaker() as db:
+        usage = list(await db.scalars(select(AiUsage)))
+    assert [(u.case_id, u.feature, u.model, u.input_tokens) for u in usage] == [
+        (case_id, "case_summary", "gpt-test-2026", 420)
+    ]
+
+
+async def test_a_summary_runs_once(infra: Infra, make_user: UserFactory) -> None:
+    summary_id, _ = await summary_case(infra, make_user)
+    reader = graph_of(record("example.org"))
+    assert await run_case_summary(infra.sessionmaker, settings_with(), summary_id, reader, chat())
+    again = await run_case_summary(infra.sessionmaker, settings_with(), summary_id, reader, chat())
+    assert again is None
+
+
+async def test_a_refusal_says_why_without_the_key(infra: Infra, make_user: UserFactory) -> None:
+    summary_id, _ = await summary_case(infra, make_user)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(429, json={"error": {"message": f"Slow down {KEY}"}})
+
+    status = await run_case_summary(
+        infra.sessionmaker,
+        settings_with(),
+        summary_id,
+        graph_of(record("example.org")),
+        http(handler),
+    )
+    assert status == "failed"
+    row = await summary_row(infra, summary_id)
+    assert row.error is not None
+    assert KEY not in row.error
+    async with infra.sessionmaker() as db:
+        assert list(await db.scalars(select(AiUsage))) == []
+
+
+async def test_an_empty_case_is_not_sent(infra: Infra, make_user: UserFactory) -> None:
+    summary_id, _ = await summary_case(infra, make_user)
+    requests: list[httpx.Request] = []
+    status = await run_case_summary(
+        infra.sessionmaker, settings_with(), summary_id, graph_of(person=2), chat(requests=requests)
+    )
+    assert (status, requests) == ("failed", [])
+    row = await summary_row(infra, summary_id)
+    assert row.error is not None
+    assert "person-related entities are never sent" in row.error
+    assert row.person_skipped == 2
+
+
+async def test_a_case_made_local_only_meanwhile_is_not_sent(
+    infra: Infra, make_user: UserFactory
+) -> None:
+    summary_id, _ = await summary_case(infra, make_user, local_only=True)
+    requests: list[httpx.Request] = []
+    status = await run_case_summary(
+        infra.sessionmaker,
+        settings_with(),
+        summary_id,
+        graph_of(record("example.org")),
+        chat(requests=requests),
+    )
+    assert (status, requests) == ("failed", [])
+    assert (await summary_row(infra, summary_id)).error == summary.LOCAL_ONLY
+
+
+async def test_a_member_who_became_a_viewer_meanwhile_is_not_served(
+    infra: Infra, make_user: UserFactory
+) -> None:
+    summary_id, _ = await summary_case(infra, make_user, role=CaseRole.VIEWER)
+    status = await run_case_summary(
+        infra.sessionmaker, settings_with(), summary_id, graph_of(record("example.org")), chat()
+    )
+    assert status == "failed"
+    error = (await summary_row(infra, summary_id)).error
+    assert error is not None
+    assert "no longer run lookups" in error
+
+
+async def test_a_removed_provider_ends_it(infra: Infra, make_user: UserFactory) -> None:
+    summary_id, _ = await summary_case(infra, make_user)
+    async with infra.sessionmaker() as db:
+        for row in await db.scalars(select(AiProvider)):
+            await db.delete(row)
+        await db.commit()
+    status = await run_case_summary(
+        infra.sessionmaker, settings_with(), summary_id, graph_of(record("example.org")), chat()
+    )
+    assert status == "failed"
+    assert (await summary_row(infra, summary_id)).error == "The AI provider or its owner is gone."
+
+
+async def test_a_local_server_is_reached_without_a_key(
+    infra: Infra, make_user: UserFactory
+) -> None:
+    summary_id, _ = await summary_case(infra, make_user, preset="local", local_only=True)
+    requests: list[httpx.Request] = []
+    status = await run_case_summary(
+        infra.sessionmaker,
+        settings_with(),
+        summary_id,
+        graph_of(record("example.org")),
+        chat(requests=requests),
+    )
+    assert status == "done"
+    assert str(requests[0].url) == f"{LOCAL}/chat/completions"
+    assert "authorization" not in requests[0].headers
+
+
+async def test_a_summary_past_its_time_limit_is_recorded_as_failed(
+    infra: Infra, make_user: UserFactory
+) -> None:
+    summary_id, _ = await summary_case(infra, make_user)
+    assert await fail_unfinished_summary(infra.sessionmaker, summary_id, TOO_LONG) == "failed"
+    assert (await summary_row(infra, summary_id)).error == TOO_LONG
+    assert await fail_unfinished_summary(infra.sessionmaker, summary_id, TOO_LONG) is None

@@ -71,3 +71,78 @@ class AiProvider(Base):
 
     def __repr__(self) -> str:
         return f"AiProvider(id={self.id!s}, preset={self.preset})"
+
+
+class AiSummary(Base):
+    """An AI-written summary of a case, made with the requesting member's provider.
+
+    Every member of the case sees it. Only what the case holds about
+    infrastructure and organizations is sent: person-related entities and
+    relationships never are (``person_skipped`` counts them). ``preset`` and
+    ``model`` say which provider wrote it; the provider itself may be gone
+    since. Deleted with the case; a case keeps its newest few.
+    """
+
+    __tablename__ = "ai_summaries"
+    __table_args__ = (
+        CheckConstraint("status IN ('queued', 'running', 'done', 'failed')", name="status"),
+        Index("ix_ai_summaries_case_id_created_at", "case_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"))
+    requested_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    # The requester's provider; null once they remove it.
+    provider_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("ai_providers.id", ondelete="SET NULL")
+    )
+    preset: Mapped[str] = mapped_column(Text)
+    model: Mapped[str] = mapped_column(Text)
+    local: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    status: Mapped[str] = mapped_column(Text, default="queued", server_default="queued")
+    # The summary as the model wrote it (headings and bullets in a tiny Markdown subset).
+    body: Mapped[str | None] = mapped_column(Text)
+    # Why it failed, in words safe to show (never the key).
+    error: Mapped[str | None] = mapped_column(Text)
+    entities_sent: Mapped[int] = mapped_column(default=0, server_default="0")
+    relationships_sent: Mapped[int] = mapped_column(default=0, server_default="0")
+    person_skipped: Mapped[int] = mapped_column(default=0, server_default="0")
+    # Whether the case had more than fit in one request.
+    truncated: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    input_tokens: Mapped[int | None] = mapped_column()
+    output_tokens: Mapped[int | None] = mapped_column()
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, server_default=func.now()
+    )
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    def __repr__(self) -> str:
+        return f"AiSummary(id={self.id!s}, status={self.status})"
+
+
+class AiUsage(Base):
+    """One request a user's provider answered: tokens per feature, case and model.
+
+    Private to the user, like their providers. Kept when the case is deleted
+    (``case_id`` becomes null); deleted with the user.
+    """
+
+    __tablename__ = "ai_usage"
+    __table_args__ = (Index("ix_ai_usage_user_id_created_at", "user_id", "created_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    case_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("cases.id", ondelete="SET NULL"))
+    # Which AI feature: "case_summary" for now.
+    feature: Mapped[str] = mapped_column(Text)
+    preset: Mapped[str] = mapped_column(Text)
+    model: Mapped[str] = mapped_column(Text)
+    local: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    input_tokens: Mapped[int | None] = mapped_column()
+    output_tokens: Mapped[int | None] = mapped_column()
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, server_default=func.now()
+    )

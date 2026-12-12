@@ -1,4 +1,4 @@
-"""Each user's own AI providers: ``/me/ai-providers``.
+"""Each user's own AI providers (``/me/ai-providers``) and usage (``/me/ai-usage``).
 
 Nobody else sees them, admins included: every route works on the signed-in
 user's providers, and another user's ID answers 404. Keys go in, never out
@@ -11,9 +11,11 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from nightloom_api.ai import service
+from nightloom_api.ai.models import AiUsage
 from nightloom_api.ai.presets import PRESETS
 from nightloom_api.ai.schemas import (
     PresetList,
@@ -22,8 +24,11 @@ from nightloom_api.ai.schemas import (
     ProviderList,
     ProviderOut,
     ProviderUpdate,
+    UsageOut,
+    UsageRow,
 )
 from nightloom_api.audit.service import Actor
+from nightloom_api.auth import clock
 from nightloom_api.auth.deps import CurrentUser, client_ip
 from nightloom_api.config import Settings, get_settings
 from nightloom_api.infra.db import get_session
@@ -32,6 +37,7 @@ from nightloom_api.jobs.queue import JobQueue, get_job_queue
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/me/ai-providers", tags=["ai"])
+usage_router = APIRouter(prefix="/me/ai-usage", tags=["ai"])
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
 Queue = Annotated[JobQueue, Depends(get_job_queue)]
@@ -169,3 +175,38 @@ async def test_provider(
         row.test_message = QUEUE_FAILED
         await db.commit()
     return ProviderOut.build(row)
+
+
+@usage_router.get("", response_model=UsageOut)
+async def usage(user: CurrentUser, db: DbSession) -> UsageOut:
+    """Your AI requests this month (UTC), by feature, provider and model. Nobody else sees them."""
+    now = clock.utcnow()
+    since = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    rows = await db.execute(
+        select(
+            AiUsage.feature,
+            AiUsage.preset,
+            AiUsage.model,
+            func.count(),
+            func.coalesce(func.sum(AiUsage.input_tokens), 0),
+            func.coalesce(func.sum(AiUsage.output_tokens), 0),
+        )
+        .where(AiUsage.user_id == user.id, AiUsage.created_at >= since)
+        .group_by(AiUsage.feature, AiUsage.preset, AiUsage.model)
+        .order_by(func.count().desc(), AiUsage.model)
+    )
+    return UsageOut(
+        since=since,
+        items=[
+            UsageRow(
+                feature=feature,
+                preset=preset,
+                preset_title=PRESETS[preset].title if preset in PRESETS else preset,
+                model=model,
+                requests=int(requests),
+                input_tokens=int(tokens_in or 0),
+                output_tokens=int(tokens_out or 0),
+            )
+            for feature, preset, model, requests, tokens_in, tokens_out in rows
+        ],
+    )

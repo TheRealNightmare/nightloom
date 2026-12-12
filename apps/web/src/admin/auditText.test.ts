@@ -222,6 +222,14 @@ describe("describeAuditEvent", () => {
     ],
     [ev("ct_alert.acknowledge", { alerts: 3 }), "marked 3 certificate alerts seen"],
     [
+      ev("ai_summary.create", { host: "api.openai.com", model: "gpt-test", local: false }),
+      "asked api.openai.com for a case summary (gpt-test)",
+    ],
+    [
+      ev("ai_summary.create", { host: "ollama", model: "llama3.2", local: true }),
+      "asked a local model for a case summary (llama3.2)",
+    ],
+    [
       ev("ai_provider.create", { label: "Work", host: "api.openai.com", preset: "openai" }),
       "added the AI provider Work (api.openai.com)",
     ],

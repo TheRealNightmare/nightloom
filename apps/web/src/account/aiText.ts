@@ -45,3 +45,24 @@ export function testText(provider: AiProvider): string {
       return provider.test_message ?? "The test failed.";
   }
 }
+
+const FEATURE_LABELS: Record<string, string> = { case_summary: "Case summaries" };
+
+export const USAGE_NONE = "No AI requests yet this month.";
+
+/** "Case summaries with OpenAI · gpt-test: 3 requests, 1,200 tokens in, 300 out." */
+export function usageRowText(row: {
+  feature: string;
+  preset_title: string;
+  model: string;
+  requests: number;
+  input_tokens: number;
+  output_tokens: number;
+}): string {
+  const feature = FEATURE_LABELS[row.feature] ?? row.feature;
+  const requests = `${row.requests.toLocaleString("en")} ${row.requests === 1 ? "request" : "requests"}`;
+  return (
+    `${feature} with ${row.preset_title} · ${row.model}: ${requests}, ` +
+    `${row.input_tokens.toLocaleString("en")} tokens in, ${row.output_tokens.toLocaleString("en")} out.`
+  );
+}

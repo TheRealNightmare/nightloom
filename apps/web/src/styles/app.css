@@ -4053,3 +4053,79 @@ tr[data-active="false"] td:first-child {
 .activity__item[data-kind="property_changed"] {
   border-left-color: var(--copper);
 }
+
+/* ---- AI summary panel (Graph tab) ---- */
+
+.summary-panel {
+  /* The summary reads top to bottom: no inner scrolling like the Jobs list. */
+  max-height: none;
+}
+
+.summary-panel__status,
+.summary-panel__hint,
+.summary-panel__using,
+.summary-panel__privacy,
+.summary-panel__meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.summary-panel__privacy {
+  font-size: 13px;
+}
+
+.summary-panel__summary {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hair);
+}
+
+.summary-panel__ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px 14px;
+}
+
+.summary-panel__provider {
+  margin: 0;
+  min-width: 280px;
+}
+
+.summary-body {
+  max-width: 72ch;
+  line-height: 1.55;
+}
+
+.summary-body h3 {
+  margin: 12px 0 4px;
+  font-size: 15px;
+}
+
+.summary-body h3:first-child {
+  margin-top: 0;
+}
+
+.summary-body p,
+.summary-body ul {
+  margin: 0 0 6px;
+}
+
+.summary-body ul {
+  padding-left: 20px;
+}
+
+.ai-usage {
+  display: grid;
+  gap: 6px;
+  margin-top: 20px;
+}
+
+.ai-usage__list {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--muted);
+  font-size: 14px;
+}
