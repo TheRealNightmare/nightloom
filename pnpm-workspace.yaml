@@ -3,3 +3,9 @@ packages:
 minimumReleaseAgeExclude:
   - '@testing-library/user-event@14.6.12'
   - eslint-plugin-react-refresh@0.5.8
+# Security fixes in transitive dependencies (Dependabot, December 2026): cross-spawn
+# before 7.1.1 (command injection on Windows) and minimatch 7 to 11.0.7 (escape() and a
+# denial of service). minimatch 3, used by older tools, is not affected.
+overrides:
+  cross-spawn@<7.1.1: ^7.1.2
+  minimatch@>=7 <11.0.8: ^11.0.12
