@@ -10,7 +10,7 @@
 
 Nightloom is an open-source, self-hosted OSINT tool that collects **public** information and maps it as an interactive investigation graph. Start from a domain, IP address, organization or other entity, let Nightloom pivot through public data sources, and explore how everything connects — with provenance, evidence and an audit trail for every finding.
 
-> **Status: 0.5.0.** Cases, the investigation graph with a timeline, a map and a change log, twenty-six Shuttles (twenty passive, four that visit a site where the case allows it, two active on verified targets) covering infrastructure, organizations, breaches, public code and, where a case allows it, people's public profiles, screenshots kept as evidence, Certificate Transparency monitoring (with lookalike keyword watches), scheduled profile runs, scan profiles, auto-pivot, a result cache, ownership verification, user management, the audit log and production deployment work today; the other [planned features](#planned-features) do not exist yet. See the [changelog](CHANGELOG.md) and the [roadmap](docs/ROADMAP.md).
+> **Status: 0.6.0.** Cases, the investigation graph with a timeline, a map and a change log, an AI analyst with each user's own model provider (case summaries, an agent that proposes lookups, and finding entities in pasted text in any language, Bangla included), twenty-six Shuttles (twenty passive, four that visit a site where the case allows it, two active on verified targets) covering infrastructure, organizations, breaches, public code and, where a case allows it, people's public profiles, screenshots kept as evidence, Certificate Transparency monitoring (with lookalike keyword watches), scheduled profile runs, scan profiles, auto-pivot, a result cache, ownership verification, user management, the audit log and production deployment work today; the other [planned features](#planned-features) do not exist yet. See the [changelog](CHANGELOG.md) and the [roadmap](docs/ROADMAP.md).
 
 ## The interface
 
@@ -40,13 +40,15 @@ All data in these pictures is fictional (`example.org`, documentation IP ranges 
 | An organization's public records (light) | An exposed secret in a repository (dark) |
 | ![The case graph in the light theme with the map open under it: the United Kingdom, the United States, Germany and the Netherlands shaded by how many entities are registered there, and the United Kingdom chosen in the list beside the map, which selects its netblock, ASN and company in the graph.](docs/images/map-light.png) | ![An empty case in the dark theme: three numbered steps (add what you know, look it up, follow the threads) above a box asking what you want to look into, with example.com typed in, recognised as a domain, and the buttons Add and look it up and Just add it.](docs/images/first-steps-dark.png) |
 | Map under the graph (light) | First steps in an empty case (dark) |
+| ![The AI panel above the graph in the dark theme, on its Agent view: the question "What looks suspicious in this case?" and the agent's answer, written with a local model, naming the lookalike examp1e.org and the address hosting it, with two proposed lookups below, one already started and one with Run and Dismiss.](docs/images/ai-agent-dark.png) | ![The Find entities in text dialog in the light theme: from a Bangla phishing warning with a defanged address and Bengali digits, it found a URL, an IP address, an AS number, a netblock and a domain, each with the sentence it came from and ticked to be added.](docs/images/extract-light.png) |
+| The AI agent (dark) | Find entities in text (light) |
 
 ## Quick deploy
 
 Each release publishes multi-architecture images (`linux/amd64`, `linux/arm64`) to GitHub Container Registry, `ghcr.io/therealnightmare/nightloom-backend` and `ghcr.io/therealnightmare/nightloom-web`, so a server only downloads them. On a Linux server with Docker and a DNS name pointing at it:
 
 ```sh
-git clone --branch v0.5.0 https://github.com/TheRealNightmare/nightloom.git && cd nightloom
+git clone --branch v0.6.0 https://github.com/TheRealNightmare/nightloom.git && cd nightloom
 make secrets ARGS="--domain nightloom.example.org --acme-email you@example.org"
 make deploy-pull && make up
 make create-admin email=you@example.org name="Your Name"
@@ -208,7 +210,7 @@ Twenty are passive: they ask third parties and never contact the target (`typosq
 - **Graph investigations** — entities and relationships stored in Neo4j and explored in a React + Sigma.js graph UI.
 - **Shuttles** — a plugin system; each Shuttle queries one data source and turns results into entities and links.
 - **Timeline, map, change diffs and scheduled monitoring** — see what changed, when and where.
-- **AI analyst** — bring your own API key (OpenAI, Anthropic, Gemini, Mistral, Groq, DeepSeek, OpenRouter or any OpenAI-compatible API) or a local model server such as Ollama. Keys belong to each user only and are encrypted at rest. *In now: providers and keys (account menu → AI providers), **case summaries** and the **case agent** (Graph tab → AI), which never send person-related data, and **finding entities in pasted text** in any language, Bangla included (Graph tab → More → Find entities in text). The agent proposes lookups and the text finder proposes entities: nothing runs or is added until you choose.*
+- **AI analyst** — bring your own API key (OpenAI, Anthropic, Gemini, Mistral, Groq, DeepSeek, OpenRouter or any OpenAI-compatible API) or a local model server such as Ollama. Keys belong to each user only and are encrypted at rest. *In since 0.6.0: providers and keys (account menu → AI providers), **case summaries** and the **case agent** (Graph tab → AI), which never send a case's person-related data, and **finding entities in pasted text** in any language, Bangla included (Graph tab → More → Find entities in text). The agent proposes lookups and the text finder proposes entities: nothing runs or is added until you choose.*
 - **Ariadne's Thread** — find how two entities are connected.
 - **Evidence capture** — stored artifacts with cryptographic hashes.
 - **Patterns** — reusable investigation playbooks.

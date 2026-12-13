@@ -31,12 +31,12 @@ The limits are ceilings, not reservations. An idle stack uses much less.
 3. **Get the release and create the secrets.** Check out the release you want to run (see [Releases](https://github.com/TheRealNightmare/nightloom/releases)), so the Compose files match its images:
 
    ```sh
-   git clone --branch v0.5.0 https://github.com/TheRealNightmare/nightloom.git
+   git clone --branch v0.6.0 https://github.com/TheRealNightmare/nightloom.git
    cd nightloom
    make secrets ARGS="--domain nightloom.example.org --acme-email you@example.org"
    ```
 
-   See [Secrets](#secrets) for what this does. It also sets `NIGHTLOOM_VERSION=0.5.0`, the checkout's version.
+   See [Secrets](#secrets) for what this does. It also sets `NIGHTLOOM_VERSION=0.6.0`, the checkout's version.
 4. **Download the images and start the stack:**
 
    ```sh
@@ -170,12 +170,12 @@ make restore BACKUP=backups/nightloom-20261119T031500Z.tar.gz
 
 ## Upgrades
 
-Read the [release notes](https://github.com/TheRealNightmare/nightloom/releases) of every version between yours and the new one first: a new major version of PostgreSQL or Neo4j needs a backup and restore, and the notes will say so. Then, for example to 0.5.0:
+Read the [release notes](https://github.com/TheRealNightmare/nightloom/releases) of every version between yours and the new one first: a new major version of PostgreSQL or Neo4j needs a backup and restore, and the notes will say so. Then, for example to 0.6.0:
 
 ```sh
 make backup                                   # always back up first
-git fetch --tags && git checkout v0.5.0       # the Compose files of the new release
-sed -i 's/^NIGHTLOOM_VERSION=.*/NIGHTLOOM_VERSION=0.5.0/' .env
+git fetch --tags && git checkout v0.6.0       # the Compose files of the new release
+sed -i 's/^NIGHTLOOM_VERSION=.*/NIGHTLOOM_VERSION=0.6.0/' .env
 make deploy-pull                              # download the new images
 make up                                       # docker compose ... up -d: recreates what changed
 ```
@@ -189,6 +189,14 @@ docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml --env-file .en
 ```
 
 `/api/v1/ready` must answer `200` and `/api/v1/health` show the new `version`; the account menu in the web UI shows it too. To go back, restore the backup you made with the old version's checkout and `NIGHTLOOM_VERSION`. Pinned third-party images (Caddy, cloudflared, the databases) only change with a Nightloom release.
+
+**From 0.5.0 to 0.6.0**: `migrate` applies migrations `0018` to `0021` (AI providers, summaries and usage, the agent, finding entities in text). One setting is new: `NIGHTLOOM_AI_SECRET`, which encrypts the AI keys users add. Before restarting, add it to your `.env` once (`make secrets` only fills in a new file):
+
+```sh
+grep -q '^NIGHTLOOM_AI_SECRET=' .env || echo "NIGHTLOOM_AI_SECRET=$(openssl rand -hex 32)" >> .env
+```
+
+Without it everything else works and the AI providers page says AI is not set up. See [AI providers](#ai-providers) for `NIGHTLOOM_AI_LOCAL_URLS` (model servers on your network) and what the worker sends where.
 
 **From 0.4.0 to 0.5.0**: the steps above are all. `migrate` applies migrations `0015` to `0017` (the change log, scheduled runs, Certificate Transparency keyword watches). The change log starts with the upgrade, so the *Changes* tab lists nothing from before it; existing certificate watches stay domain watches. There are no new settings.
 
