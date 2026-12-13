@@ -720,6 +720,86 @@ try {
   await shot(empty, "first-steps-dark.png");
   await empty.context().close();
 
+  // The AI agent: a conversation about the demo case, answered with a local model,
+  // with one proposal run and one waiting. Seeded directly: the throwaway stack has no
+  // model server, and the agent only proposes anyway.
+  const conversationId = crypto.randomUUID();
+  const agentAnswer = [
+    "## What stands out",
+    "- examp1e.org copies the login page of www.example.org, and its certificate is two weeks old.",
+    "- 203.0.113.43 hosts the copy; no other source has seen it yet.",
+    "## Worth checking",
+    "- Who registered examp1e.org, and who runs 203.0.113.43.",
+  ].join("\n");
+  const agentProposals = [
+    {
+      kind: "shuttle",
+      name: "rdap",
+      title: "RDAP registration",
+      entities: [keys.get("examp1e.org")],
+      values: ["examp1e.org"],
+      reason: "The registrar and registration date would show whether it is new and whose it is.",
+      status: "started",
+    },
+    {
+      kind: "profile",
+      name: "ip-network-context",
+      title: "IP / network context",
+      entities: [keys.get("203.0.113.43")],
+      values: ["203.0.113.43"],
+      reason: "Shows the network and the organization behind the address hosting the copy.",
+      status: "proposed",
+    },
+  ];
+  sql(
+    [
+      `INSERT INTO ai_providers (id, user_id, preset, label, api, base_url, local, model, ` +
+        `is_default, test_status, tested_at, models, created_at, updated_at) ` +
+        `SELECT gen_random_uuid(), id, 'local', 'Ollama', 'openai', 'http://ollama:11434/v1', ` +
+        `true, 'llama3.2', true, 'ok', '2026-11-18T09:00:00Z', '["llama3.2"]'::jsonb, ` +
+        `'2026-11-18T09:00:00Z', '2026-11-18T09:00:00Z' FROM users WHERE email = ${sqlText(email)};`,
+      `INSERT INTO agent_conversations (id, case_id, user_id, title, created_at, updated_at) ` +
+        `SELECT ${sqlText(conversationId)}, ${sqlText(demoId)}, id, ` +
+        `'What looks suspicious in this case?', '2026-11-18T09:10:00Z', '2026-11-18T09:10:20Z' ` +
+        `FROM users WHERE email = ${sqlText(email)};`,
+      `INSERT INTO agent_messages (id, conversation_id, role, status, content, created_at) ` +
+        `VALUES (gen_random_uuid(), ${sqlText(conversationId)}, 'user', 'done', ` +
+        `'What looks suspicious in this case?', '2026-11-18T09:10:00Z');`,
+      `INSERT INTO agent_messages (id, conversation_id, role, status, content, proposals, ` +
+        `preset, model, local, entities_sent, created_at, finished_at) VALUES ` +
+        `(gen_random_uuid(), ${sqlText(conversationId)}, 'assistant', 'done', ` +
+        `${sqlText(agentAnswer)}, ${sqlText(JSON.stringify(agentProposals))}::jsonb, 'local', ` +
+        `'llama3.2', true, 31, '2026-11-18T09:10:00Z', '2026-11-18T09:10:20Z');`,
+    ].join("\n"),
+  );
+  const agent = await open("dark", `/cases/${demoId}/graph`);
+  await graphReady(agent);
+  await agent.getByRole("button", { name: "AI", exact: true }).click();
+  await agent.getByRole("button", { name: "Agent", exact: true }).click();
+  await agent.getByRole("list", { name: "Proposed lookups" }).waitFor();
+  // The panel's top just under the sticky top bar, so its heading and switch show.
+  await agent.getByRole("region", { name: "AI" }).evaluate((element) => {
+    window.scrollTo(0, window.scrollY + element.getBoundingClientRect().top - 84);
+  });
+  await shot(agent, "ai-agent-dark.png");
+  await agent.context().close();
+
+  // Finding entities in a Bangla phishing report, by the rules alone (no AI needed).
+  const report =
+    "সতর্কতা: ভুয়া লগইন পেজ hxxps://login.examp1e[.]org/verify থেকে চালানো হচ্ছে। " +
+    "সার্ভার ২০৩.০.১১৩.৪৩ (AS৬৪৫১১), নেটব্লক 203.0.113.0/24। " +
+    "একই কিট example-pay.org এও দেখা গেছে।";
+  const extract = await open("light", `/cases/${demoId}/graph`);
+  await graphReady(extract);
+  await extract.getByRole("button", { name: "More", exact: true }).click();
+  await extract.getByRole("button", { name: "Find entities in text" }).click();
+  const finder = extract.getByRole("dialog", { name: "Find entities in text" });
+  await finder.getByLabel("Text", { exact: true }).fill(report);
+  await finder.getByRole("button", { name: "Find entities", exact: true }).click();
+  await finder.getByRole("list", { name: "Found in the text" }).waitFor();
+  await shot(extract, "extract-light.png");
+  await extract.context().close();
+
   // Certificate monitoring: example.org is watched, and its last check found new names.
   // (Added last: the alert shows above the graph in every capture after this.)
   sql(

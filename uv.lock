@@ -1096,11 +1096,11 @@ wheels = [
 
 [[package]]
 name = "filelock"
-version = "4.2.10"
+version = "4.5.3"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/a1/cf/05bcdacabdc0aec7dc8e19d76281bd82325df62dae3b6430e9ba57397689/filelock-4.2.10.tar.gz", hash = "sha256:fcc3c0cb8bfe7f4b3bb0e231c04b15dbad068cb3c2515f343d8fde4dce93bd5d", size = 670595, upload-time = "2026-11-09T18:58:00.54Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/95/a2/adc9a21c8f6de30a0851a76d169b1a46e0abf98decb4866fb23a8a742fd1/filelock-4.5.3.tar.gz", hash = "sha256:d61a1ef06e7eb38e07eff592fc365bbb57e1811fc3f916cd571518a1f2743f60", size = 770073, upload-time = "2026-12-13T04:21:31.447Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ef/90/5d0096a325aa0f83ba7a3968bfb485b67e32c947bdf9cd0fcb4b485be718/filelock-4.2.10-py3-none-any.whl", hash = "sha256:9479aaeb4db20b5a53e3da28493edd24720b66b8a0b84030aa56ccdf243d6857", size = 218040, upload-time = "2026-11-09T18:57:59.088Z" },
+    { url = "https://files.pythonhosted.org/packages/f5/f4/a6fdaf33401c9dd6de542823fa4855d0d8ec4379c4da841974cbe5264061/filelock-4.5.3-py3-none-any.whl", hash = "sha256:06886998a31a109eba424856c325ba935bc3a3d4c78e902b64a0179780f33ea9", size = 249744, upload-time = "2026-12-13T04:21:29.914Z" },
 ]
 
 [[package]]
@@ -2070,7 +2070,7 @@ wheels = [
 
 [[package]]
 name = "nightloom-api"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "apps/api" }
 dependencies = [
     { name = "aioboto3" },
@@ -2115,7 +2115,7 @@ requires-dist = [
 
 [[package]]
 name = "nightloom-core"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "packages/core" }
 dependencies = [
     { name = "idna" },
@@ -2134,7 +2134,7 @@ requires-dist = [
 
 [[package]]
 name = "nightloom-sdk"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "packages/sdk" }
 dependencies = [
     { name = "httpcore" },
@@ -2153,7 +2153,7 @@ requires-dist = [
 
 [[package]]
 name = "nightloom-shuttle-active"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "shuttles/active" }
 dependencies = [
     { name = "cryptography" },
@@ -2172,7 +2172,7 @@ requires-dist = [
 
 [[package]]
 name = "nightloom-shuttle-crtsh"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "shuttles/crtsh" }
 dependencies = [
     { name = "cryptography" },
@@ -2193,7 +2193,7 @@ requires-dist = [
 
 [[package]]
 name = "nightloom-shuttle-dns"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "shuttles/dns" }
 dependencies = [
     { name = "dnspython" },
@@ -2210,7 +2210,7 @@ requires-dist = [
 
 [[package]]
 name = "nightloom-shuttle-github"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "shuttles/github" }
 dependencies = [
     { name = "httpx" },
@@ -2227,7 +2227,7 @@ requires-dist = [
 
 [[package]]
 name = "nightloom-shuttle-gleif"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "shuttles/gleif" }
 dependencies = [
     { name = "httpx" },
@@ -2244,7 +2244,7 @@ requires-dist = [
 
 [[package]]
 name = "nightloom-shuttle-gravatar"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "shuttles/gravatar" }
 dependencies = [
     { name = "httpx" },
@@ -2261,7 +2261,7 @@ requires-dist = [
 
 [[package]]
 name = "nightloom-shuttle-hibp"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "shuttles/hibp" }
 dependencies = [
     { name = "httpx" },
@@ -2278,7 +2278,7 @@ requires-dist = [
 
 [[package]]
 name = "nightloom-shuttle-internetdb"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "shuttles/internetdb" }
 dependencies = [
     { name = "httpx" },
@@ -2297,7 +2297,7 @@ requires-dist = [
 
 [[package]]
 name = "nightloom-shuttle-rdap"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "shuttles/rdap" }
 dependencies = [
     { name = "httpx" },
@@ -2314,7 +2314,7 @@ requires-dist = [
 
 [[package]]
 name = "nightloom-shuttle-registrable-domain"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "shuttles/registrable-domain" }
 dependencies = [
     { name = "nightloom-core" },
@@ -2329,7 +2329,7 @@ requires-dist = [
 
 [[package]]
 name = "nightloom-shuttle-ripestat"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "shuttles/ripestat" }
 dependencies = [
     { name = "httpx" },
@@ -2348,7 +2348,7 @@ requires-dist = [
 
 [[package]]
 name = "nightloom-shuttle-screenshot"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "shuttles/screenshot" }
 dependencies = [
     { name = "httpx" },
@@ -2369,7 +2369,7 @@ requires-dist = [
 
 [[package]]
 name = "nightloom-shuttle-usernames"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "shuttles/usernames" }
 dependencies = [
     { name = "httpx" },
@@ -2386,7 +2386,7 @@ requires-dist = [
 
 [[package]]
 name = "nightloom-shuttle-wayback"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "shuttles/wayback" }
 dependencies = [
     { name = "httpx" },
@@ -2403,7 +2403,7 @@ requires-dist = [
 
 [[package]]
 name = "nightloom-shuttle-web"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "shuttles/web" }
 dependencies = [
     { name = "httpx" },
@@ -2422,7 +2422,7 @@ requires-dist = [
 
 [[package]]
 name = "nightloom-shuttle-wikidata"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "shuttles/wikidata" }
 dependencies = [
     { name = "httpx" },
@@ -2439,7 +2439,7 @@ requires-dist = [
 
 [[package]]
 name = "nightloom-worker"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "apps/worker" }
 dependencies = [
     { name = "celery", extra = ["redis"] },

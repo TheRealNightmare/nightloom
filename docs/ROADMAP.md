@@ -118,7 +118,9 @@ A simpler interface in *warm clay*, following Shneiderman's eight golden rules (
 - [x] A shorter graph toolbar (*More* for the tools used less often) and a bar that says what is happening and, at the end, what it found
 - [x] First steps for an empty case, and *What next?* for a selected entity
 
-## Next: M6 — AI analyst
+## M6 — AI analyst — done (0.6.0)
+
+Complete (0.6.0).
 
 - [x] AI analyst (bring your own key, local model servers such as Ollama)
   - [x] Providers and keys: each user's own, encrypted, tested by the worker (API)
@@ -126,8 +128,9 @@ A simpler interface in *warm clay*, following Shneiderman's eight golden rules (
   - [x] First AI feature: a case summary (no person-related data sent), with each user's usage
 - [x] Agent mode: a private conversation about the case that proposes lookups; nothing runs until the analyst approves it
 - [x] Multilingual entity extraction (including Bangla): find entities in pasted text by rules and, optionally, with AI; you tick what is added
+- [x] Release v0.6 ([0.6.0](../CHANGELOG.md#060---2026-12-13))
 
-## M7 — Evidence and interoperability
+## Next: M7 — Evidence and interoperability
 
 - [ ] Evidence capture with hashes (0.3.0 keeps screenshots as evidence named by their SHA-256; still to come: other files, chain of custody, export)
 - [ ] Patterns (playbooks)
