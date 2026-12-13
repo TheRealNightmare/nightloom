@@ -212,7 +212,7 @@ Twenty are passive: they ask third parties and never contact the target (`typosq
 - **Timeline, map, change diffs and scheduled monitoring** — see what changed, when and where.
 - **AI analyst** — bring your own API key (OpenAI, Anthropic, Gemini, Mistral, Groq, DeepSeek, OpenRouter or any OpenAI-compatible API) or a local model server such as Ollama. Keys belong to each user only and are encrypted at rest. *In since 0.6.0: providers and keys (account menu → AI providers), **case summaries** and the **case agent** (Graph tab → AI), which never send a case's person-related data, and **finding entities in pasted text** in any language, Bangla included (Graph tab → More → Find entities in text). The agent proposes lookups and the text finder proposes entities: nothing runs or is added until you choose.*
 - **Ariadne's Thread** — find how two entities are connected.
-- **Evidence capture** — stored artifacts with cryptographic hashes. *In the next release: files kept with a case (PDF, images, text, email, office documents) and screenshots, each named by its SHA-256, with a hash-chained chain of custody (Case → Evidence). Still to come: an evidence bundle to hand over.*
+- **Evidence capture** — stored artifacts with cryptographic hashes. *In the next release: files kept with a case (PDF, images, text, email, office documents) and screenshots, each named by its SHA-256, with a hash-chained chain of custody (Case → Evidence). Owners download an **evidence bundle**: one ZIP with the files, a manifest of their hashes, the chain of custody and a small script that checks it all.*
 - **Patterns** — reusable investigation playbooks.
 - **Import/export** — STIX 2.1, GraphML, MISP, PDF.
 

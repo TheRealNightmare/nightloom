@@ -232,6 +232,12 @@ export function describeEvent(event: AuditEvent, members: readonly Member[] = []
         event.action === "evidence.upload" ? "kept a file as evidence" : "removed a file";
       return sha === null ? verb : `${verb} (SHA-256 ${sha.slice(0, 12)}…)`;
     }
+    case "evidence.export": {
+      const count = typeof details["items"] === "number" ? details["items"] : null;
+      const files = count === null ? "" : ` of ${String(count)} ${count === 1 ? "file" : "files"}`;
+      const sha = text(details["bundle_sha256"]);
+      return `downloaded an evidence bundle${files}${sha === null ? "" : ` (SHA-256 ${sha.slice(0, 12)}…)`}`;
+    }
     case "authz.denied": {
       if (details["reason"] === "not_a_member") return "was refused access (not a member)";
       if (details["reason"] === "not_view_creator") {

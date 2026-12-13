@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { CustodyEvent, EvidenceItem } from "../api/custody";
-import { chainText, custodyText, itemName, sizeText } from "./evidenceText";
+import { bundleSelection } from "../api/custody";
+import { bundleSummary, chainText, custodyText, itemName, sizeText } from "./evidenceText";
 
 const base: CustodyEvent = {
   id: 1,
@@ -63,5 +64,48 @@ describe("evidence texts", () => {
     expect(chainText({ ok: true, events: 0, first_broken_id: null })).toBe(
       "The custody log is empty.",
     );
+  });
+
+  it("tells an export in words", () => {
+    const sha = "c".repeat(64);
+    expect(say("exported", { bundle_sha256: sha, included: true })).toBe(
+      `Ada Analyst handed it over in an evidence bundle (SHA-256 ${sha}).`,
+    );
+    expect(say("exported", { bundle_sha256: sha, included: false, problem: "missing" })).toBe(
+      `Ada Analyst downloaded an evidence bundle (SHA-256 ${sha}) without it: it was missing from the store.`,
+    );
+  });
+
+  it("names the ticked files the shortest way", () => {
+    const ids = ["a", "b", "c", "d"];
+    expect(bundleSelection(ids, new Set(ids))).toEqual({});
+    expect(bundleSelection(ids, new Set(["b"]))).toEqual({ item: ["b"] });
+    expect(bundleSelection(ids, new Set(["a", "b", "c"]))).toEqual({ exclude: ["d"] });
+    const many = Array.from({ length: 300 }, (_, i) => String(i));
+    expect(bundleSelection(many, new Set(many.slice(0, 150)))).toBeNull();
+    expect(bundleSelection(many, new Set(many.slice(0, 250)))).toEqual({
+      exclude: many.slice(250),
+    });
+  });
+
+  it("sums up a bundle", () => {
+    const file = (size: number | null): EvidenceItem => ({
+      id: String(size),
+      kind: "upload",
+      sha256: "a".repeat(64),
+      filename: "a.pdf",
+      content_type: "application/pdf",
+      size,
+      description: null,
+      entity_key: null,
+      added_by: null,
+      added_by_name: null,
+      added_at: "2026-12-13T10:00:00Z",
+      removed_at: null,
+      inline: false,
+    });
+    expect(bundleSummary([], 3)).toBe("No files chosen.");
+    expect(bundleSummary([file(2048)], 1)).toBe("All 1 file, about 2 KB.");
+    expect(bundleSummary([file(2048), file(null)], 3)).toBe("2 of 3 files, up to 5.0 MB.");
   });
 });

@@ -81,6 +81,7 @@ class AuditAction(StrEnum):
     AI_EXTRACTION_CREATE = "ai_extraction.create"
     EVIDENCE_UPLOAD = "evidence.upload"
     EVIDENCE_REMOVE = "evidence.remove"
+    EVIDENCE_EXPORT = "evidence.export"
 
 
 class AuditOutcome(StrEnum):

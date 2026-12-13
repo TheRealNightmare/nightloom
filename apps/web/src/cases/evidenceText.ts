@@ -67,7 +67,41 @@ export function custodyText(event: CustodyEvent): string {
         : `${who} checked it: the file no longer matches its SHA-256.`;
     case "removed":
       return `${who} removed the file${text("reason") ? `: “${text("reason") ?? ""}”` : "."}`;
+    case "exported": {
+      const bundle = text("bundle_sha256");
+      const which =
+        bundle === null ? "an evidence bundle" : `an evidence bundle (SHA-256 ${bundle})`;
+      if (d["included"] !== false) return `${who} handed it over in ${which}.`;
+      const why =
+        d["problem"] === "missing"
+          ? "it was missing from the store"
+          : "it no longer matched its SHA-256";
+      return `${who} downloaded ${which} without it: ${why}.`;
+    }
   }
+}
+
+export const BUNDLE_INTRO =
+  "One ZIP file with the chosen files, a manifest of their SHA-256s, the case's whole chain " +
+  "of custody and a small script that checks it all. The bundle's own SHA-256 is recorded in " +
+  "the chain of custody, so whoever receives it can compare.";
+export const BUNDLE_STARTED =
+  "Your evidence bundle is downloading. Its SHA-256 is in the chain of custody below.";
+export const BUNDLE_TOO_MANY =
+  "Choose at most 100 files, or leave out at most 100: a longer list does not fit in a link.";
+
+/** "3 of 5 files, about 4.2 MB". Screenshots without a recorded size count as up to 5 MB. */
+export function bundleSummary(chosen: readonly EvidenceItem[], total: number): string {
+  if (chosen.length === 0) return "No files chosen.";
+  const bytes = chosen.reduce((sum, item) => sum + (item.size ?? 5 * 1024 * 1024), 0);
+  // "1 of 2 files": the noun goes with the total.
+  const files = total === 1 ? "file" : "files";
+  const count =
+    chosen.length === total
+      ? `All ${String(total)} ${files}`
+      : `${String(chosen.length)} of ${String(total)} ${files}`;
+  const unsized = chosen.some((item) => item.size === null);
+  return `${count}, ${unsized ? "up to" : "about"} ${sizeText(bytes)}.`;
 }
 
 export function chainText(check: ChainCheck): string {

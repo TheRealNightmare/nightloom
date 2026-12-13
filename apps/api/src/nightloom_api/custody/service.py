@@ -13,14 +13,15 @@ SHA-256 with the one recorded when it was kept.
 Actions: ``captured`` (a Shuttle kept a screenshot), ``uploaded``,
 ``accessed`` (opened or downloaded; at most one per member and file every 10
 minutes), ``attached`` / ``detached`` (to an entity), ``described``,
-``verified`` (with whether the file still matches) and ``removed``.
+``verified`` (with whether the file still matches), ``removed`` and
+``exported`` (handed over in an evidence bundle, with the bundle's SHA-256).
 """
 
 import datetime as dt
 import hashlib
 import logging
 import uuid
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -46,6 +47,7 @@ ACTIONS = (
     "described",
     "verified",
     "removed",
+    "exported",
 )
 # One "accessed" event per member and file in this window: a page that shows a
 # screenshot again (or the browser fetching it twice) is not a new access.
@@ -367,6 +369,22 @@ async def remove(
     await append(db, item, "removed", actor, {"reason": reason.strip()[:500]})
 
 
+async def record_export(
+    db: AsyncSession,
+    items: Sequence[EvidenceItem],
+    checks: Mapping[uuid.UUID, str],
+    actor: Actor,
+    bundle_sha256: str,
+) -> None:
+    """An ``exported`` event for each item of a bundle, with what was found (the caller commits)."""
+    for item in items:
+        check = checks[item.id]
+        details: dict[str, Any] = {"bundle_sha256": bundle_sha256, "included": check == "matches"}
+        if check != "matches":
+            details["problem"] = check
+        await append(db, item, "exported", actor, details)
+
+
 __all__ = [
     "ACCESS_WINDOW",
     "ACTIONS",
@@ -379,6 +397,7 @@ __all__ = [
     "get_item",
     "live_item",
     "record_access",
+    "record_export",
     "register_capture",
     "remove",
     "upload",

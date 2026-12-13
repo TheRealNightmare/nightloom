@@ -75,6 +75,7 @@ export const AUDIT_ACTIONS = [
   "ai_extraction.create",
   "evidence.upload",
   "evidence.remove",
+  "evidence.export",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

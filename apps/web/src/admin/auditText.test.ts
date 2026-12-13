@@ -235,6 +235,10 @@ describe("describeAuditEvent", () => {
     ],
     [ev("evidence.remove", {}), "removed a file"],
     [
+      ev("evidence.export", { items: 3, bundle_sha256: "cd".repeat(32) }),
+      "downloaded an evidence bundle of 3 files (SHA-256 cdcdcdcdcdcd…)",
+    ],
+    [
       ev("ai_extraction.create", { host: "ollama", model: "llama3.2", local: true }),
       "asked a local model to find names in pasted text (llama3.2)",
     ],
