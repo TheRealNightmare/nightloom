@@ -6,6 +6,7 @@ import { getEntity, type Schema } from "../../api/graph";
 import { Confidence, PropertiesSection, Timestamp } from "../../components/SidePanel";
 import type { EntityNode, Sensitivity } from "../../domain/entities";
 import { entityChangesPath } from "../changesText";
+import { evidencePath } from "../evidencePath";
 import { FaviconSearchLinks } from "./FaviconSearchLinks";
 import { OrganizationRecordLinks } from "./OrganizationRecordLinks";
 import { ScreenshotSection } from "./ScreenshotSection";
@@ -297,7 +298,7 @@ export function EntityDetails({
         </dl>
         <p className="panel__hint">
           <Link to={entityChangesPath(caseId, entity.id)}>See its changes</Link>, from the change
-          log.
+          log, or <Link to={evidencePath(caseId, entity.id)}>its evidence</Link>.
         </p>
       </section>
 

@@ -38,6 +38,7 @@ from nightloom_api.auth.models import Role, User
 from nightloom_api.cases.models import Case, CaseMember, CaseStatus
 from nightloom_api.changes.models import GraphChange
 from nightloom_api.config import Settings, get_settings
+from nightloom_api.custody.models import CustodyEvent, EvidenceItem
 from nightloom_api.graph.repository import GraphRepository
 from nightloom_api.infra import Infra
 from nightloom_api.infra import graph as graph_infra
@@ -382,6 +383,28 @@ async def test_what_a_job_adds_is_in_the_change_log(world: World) -> None:
     assert {row.source for row in rows} == {"shuttle:scripted@1.0.0"}
     assert {row.case_id for row in rows} == {world.case_id}
     assert all(row.actor_id is None for row in rows)
+
+
+async def test_a_kept_screenshot_starts_its_chain_of_custody(world: World) -> None:
+    name = f"{'ab' * 32}.png"
+    page = EntityFinding(
+        type=EntityType.URL,
+        value="https://example.co.uk/login",
+        properties={"screenshot": name, "screenshot_phash": "f0f0f0f0f0f0f0f0"},
+    )
+    # Taken again (the same file): one item, one "captured" event.
+    shuttle = scripted([page, page], output_entity_types={EntityType.URL})
+    job_id = await world.queue(shuttle)
+    assert await run_job(job_id, world.config(shuttle)) == JobStatus.SUCCEEDED
+    async with world.infra.sessionmaker() as db:
+        items = list(await db.scalars(select(EvidenceItem)))
+        events = list(await db.scalars(select(CustodyEvent)))
+    assert [(i.kind, i.name, i.entity_key, i.job_id) for i in items] == [
+        ("screenshot", name, "url:https://example.co.uk/login", job_id)
+    ]
+    assert [(e.action, e.actor_label, e.sha256) for e in events] == [
+        ("captured", "system:shuttle:scripted", "ab" * 32)
+    ]
 
 
 # --- rejected findings -------------------------------------------------------------------

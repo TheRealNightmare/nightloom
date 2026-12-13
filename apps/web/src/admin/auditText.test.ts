@@ -230,6 +230,11 @@ describe("describeAuditEvent", () => {
       "asked a local model for a case summary (llama3.2)",
     ],
     [
+      ev("evidence.upload", { sha256: "ab".repeat(32), size: 10 }),
+      "kept a file as evidence (SHA-256 abababababab…)",
+    ],
+    [ev("evidence.remove", {}), "removed a file"],
+    [
       ev("ai_extraction.create", { host: "ollama", model: "llama3.2", local: true }),
       "asked a local model to find names in pasted text (llama3.2)",
     ],

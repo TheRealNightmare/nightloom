@@ -1,10 +1,14 @@
-"""Evidence files kept with a case (screenshots), in the S3-compatible object storage.
+"""Evidence files kept with a case, in the S3-compatible object storage.
 
 Each file is stored at ``cases/<case id>/evidence/<name>``, where ``name`` is
-its evidence name (``<sha256>.<ext>``, see :mod:`nightloom_sdk.evidence`). The
-worker writes them for Shuttles (:class:`S3EvidenceStore`); the API reads them
-for the case's members (:func:`read`) and deletes them with the case
-(:func:`delete_case`).
+``<sha256>.<ext>``: a screenshot's evidence name (see
+:mod:`nightloom_sdk.evidence`) or an upload's (see
+:mod:`nightloom_api.custody.files`). The worker writes screenshots for
+Shuttles (:class:`S3EvidenceStore`); the API stores uploads
+(:func:`save_file`), reads files for the case's members (:func:`read`),
+deletes one (:func:`delete_file`) and deletes them all with the case
+(:func:`delete_case`). Records of them and their custody are in
+:mod:`nightloom_api.custody`.
 """
 
 import logging
@@ -14,6 +18,8 @@ from typing import TYPE_CHECKING
 
 from botocore.exceptions import ClientError
 
+from nightloom_api.custody.files import CONTENT_TYPES as UPLOAD_CONTENT_TYPES
+from nightloom_api.custody.files import MAX_UPLOAD_BYTES, UPLOAD_NAME
 from nightloom_api.infra.storage import Storage
 from nightloom_sdk.evidence import EVIDENCE_NAME, EVIDENCE_TYPES, MAX_EVIDENCE_BYTES
 
@@ -26,7 +32,15 @@ logger = logging.getLogger(__name__)
 # Keys deleted per request (the S3 maximum), and at most this many requests per case.
 DELETE_BATCH = 1000
 MAX_DELETE_ROUNDS = 1000
-CONTENT_TYPES = {extension: content_type for content_type, extension in EVIDENCE_TYPES.items()}
+CONTENT_TYPES = {
+    **UPLOAD_CONTENT_TYPES,
+    **{extension: content_type for content_type, extension in EVIDENCE_TYPES.items()},
+}
+
+
+def is_evidence_name(name: str) -> bool:
+    """A screenshot's or an upload's stored name (``<sha256>.<ext>``)."""
+    return bool(EVIDENCE_NAME.fullmatch(name) or UPLOAD_NAME.fullmatch(name))
 
 
 def case_prefix(case_id: uuid.UUID) -> str:
@@ -35,7 +49,7 @@ def case_prefix(case_id: uuid.UUID) -> str:
 
 def object_key(case_id: uuid.UUID, name: str) -> str:
     """The object key of a case's evidence file; ``name`` must be an evidence name."""
-    if not EVIDENCE_NAME.fullmatch(name):
+    if not is_evidence_name(name):
         raise ValueError("Not an evidence name.")
     return f"{case_prefix(case_id)}{name}"
 
@@ -61,6 +75,24 @@ class S3EvidenceStore:
             Body=data,
             ContentType=content_type,
         )
+
+
+async def save_file(
+    storage: Storage, case_id: uuid.UUID, name: str, data: bytes, content_type: str
+) -> None:
+    """Store an uploaded file (already checked by :mod:`nightloom_api.custody.files`)."""
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise ValueError("Refused evidence.")
+    client = await storage.client()
+    await client.put_object(
+        Bucket=storage.bucket, Key=object_key(case_id, name), Body=data, ContentType=content_type
+    )
+
+
+async def delete_file(storage: Storage, case_id: uuid.UUID, name: str) -> None:
+    """Delete one of the case's evidence files (no error if it is gone already)."""
+    client = await storage.client()
+    await client.delete_object(Bucket=storage.bucket, Key=object_key(case_id, name))
 
 
 @dataclass(frozen=True)
@@ -116,6 +148,9 @@ __all__ = [
     "case_prefix",
     "content_type_of",
     "delete_case",
+    "delete_file",
+    "is_evidence_name",
     "object_key",
     "read",
+    "save_file",
 ]

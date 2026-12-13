@@ -38,6 +38,14 @@ export const routes: RouteObject[] = [
             }),
             hydrateFallbackElement: <Splash />,
           },
+          {
+            path: "evidence",
+            // Loaded on demand, outside the sign-in bundle.
+            lazy: async () => ({
+              Component: (await import("../cases/EvidenceTab")).EvidenceTab,
+            }),
+            hydrateFallbackElement: <Splash />,
+          },
           { path: "members", element: <MembersTab /> },
           { path: "activity", element: <ActivityTab /> },
           {

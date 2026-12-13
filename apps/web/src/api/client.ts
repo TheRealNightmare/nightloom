@@ -225,6 +225,7 @@ export abstract class RequestError extends Error {
     | "not_found"
     | "conflict"
     | "too_large"
+    | "unsupported_media_type"
     | "network"
     | "timeout"
     | "aborted"
@@ -341,6 +342,17 @@ export class ContentTooLargeError extends RequestError {
   }
 }
 
+/** `415`: the server does not keep this kind of file (the detail says which it keeps). */
+export class UnsupportedMediaTypeError extends RequestError {
+  readonly kind = "unsupported_media_type";
+  readonly detail: string | null;
+  constructor(detail: string | null = null) {
+    super(detail ?? "This kind of file is not accepted.");
+    this.name = "UnsupportedMediaTypeError";
+    this.detail = detail;
+  }
+}
+
 /** The request never got an answer (offline, DNS, proxy down, CORS...). */
 export class NetworkError extends RequestError {
   readonly kind = "network";
@@ -417,9 +429,12 @@ export function parseRetryAfter(value: string | null, now: number = Date.now()):
   return Math.max(1, Math.ceil((date - now) / 1000));
 }
 
-/** The `detail` of an error body when it is a plain string, else null. */
+/** The `detail` of an error body: a plain string, or an object's `message`; else null. */
 function detailText(body: unknown): string | null {
-  return isRecord(body) && typeof body["detail"] === "string" ? body["detail"] : null;
+  if (!isRecord(body)) return null;
+  const detail = body["detail"];
+  if (typeof detail === "string") return detail;
+  return isRecord(detail) && typeof detail["message"] === "string" ? detail["message"] : null;
 }
 
 /** Pydantic prefixes messages raised from validators with "Value error, ". */
@@ -475,6 +490,8 @@ export interface ApiRequestOptions extends RequestOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   /** Serialized as JSON. */
   body?: unknown;
+  /** Sent as is (a file upload), instead of `body`. */
+  rawBody?: Blob;
   /** The cookie string to read the CSRF token from; defaults to `document.cookie`. */
   cookies?: string;
   /** What a `401` means: a failed sign-in, or an ended session (the default). */
@@ -495,6 +512,7 @@ export async function apiRequest(
   {
     method = "GET",
     body,
+    rawBody,
     cookies,
     on401 = "session_expired",
     notifySessionExpired = true,
@@ -507,7 +525,8 @@ export async function apiRequest(
   if (signal?.aborted) throw new RequestAbortedError();
 
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (rawBody !== undefined) headers["Content-Type"] = "application/octet-stream";
+  else if (body !== undefined) headers["Content-Type"] = "application/json";
   if (!SAFE_METHODS.has(method)) {
     const token = readCookie(CSRF_COOKIE, cookies ?? document.cookie);
     if (token !== null) headers[CSRF_HEADER] = token;
@@ -540,7 +559,11 @@ export async function apiRequest(
         cache: "no-store",
         signal: controller.signal,
         ...(keepalive ? { keepalive: true } : {}),
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        ...(rawBody !== undefined
+          ? { body: rawBody }
+          : body === undefined
+            ? {}
+            : { body: JSON.stringify(body) }),
       });
     } catch {
       throw failure();
@@ -585,6 +608,7 @@ export async function apiRequest(
     if (status === 404) throw new NotFoundError(detailText(parsed));
     if (status === 409) throw new ConflictError(detailText(parsed));
     if (status === 413) throw new ContentTooLargeError(detailText(parsed));
+    if (status === 415) throw new UnsupportedMediaTypeError(detailText(parsed));
     throw new UnexpectedResponseError(status);
   } finally {
     clearTimeout(timer);

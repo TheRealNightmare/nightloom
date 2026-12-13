@@ -131,6 +131,9 @@ class MemoryS3:
         page = keys[: kwargs["MaxKeys"]]
         return {"Contents": [{"Key": key} for key in page], "IsTruncated": len(keys) > len(page)}
 
+    async def delete_object(self, *, Bucket: str, Key: str) -> None:  # noqa: N803
+        self.objects.pop(Key, None)
+
     async def delete_objects(self, *, Bucket: str, Delete: dict[str, Any]) -> dict[str, Any]:  # noqa: N803
         for item in Delete["Objects"]:
             self.objects.pop(item["Key"], None)
@@ -266,11 +269,18 @@ async def _reset_state(infra: Infra) -> None:
         # audit_events is append-only; as its owner the test role may switch
         # the trigger off for the duration of this transaction.
         await conn.execute(text(f"ALTER TABLE audit_events DISABLE TRIGGER {APPEND_ONLY_TRIGGER}"))
+        # Likewise for each case's custody log.
+        await conn.execute(
+            text("ALTER TABLE custody_events DISABLE TRIGGER custody_events_no_truncate")
+        )
         await conn.execute(
             text(
                 "TRUNCATE audit_events, jobs, result_cache, ownership_verifications, scan_runs, "
                 "scan_profiles, case_members, cases, users, sessions RESTART IDENTITY CASCADE"
             )
+        )
+        await conn.execute(
+            text("ALTER TABLE custody_events ENABLE TRIGGER custody_events_no_truncate")
         )
         await conn.execute(text(f"ALTER TABLE audit_events ENABLE TRIGGER {APPEND_ONLY_TRIGGER}"))
     await infra.cache.flushdb()

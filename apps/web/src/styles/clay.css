@@ -353,3 +353,14 @@
   background: var(--well);
   box-shadow: var(--shadow-pressed);
 }
+
+/* Evidence: raised cards like the AI providers. */
+.evidence {
+  border-color: transparent;
+  box-shadow: var(--shadow-raised-sm);
+}
+
+.evidence-upload input[type="file"]::file-selector-button {
+  border-color: transparent;
+  box-shadow: var(--shadow-raised-sm);
+}
