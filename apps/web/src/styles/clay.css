@@ -342,3 +342,14 @@
   background: var(--well);
   box-shadow: var(--shadow-pressed);
 }
+
+/* The agent's proposals: small raised cards; questions sit in a well. */
+.agent-proposal {
+  border-color: transparent;
+  box-shadow: var(--shadow-raised-sm);
+}
+
+.agent__question {
+  background: var(--well);
+  box-shadow: var(--shadow-pressed);
+}

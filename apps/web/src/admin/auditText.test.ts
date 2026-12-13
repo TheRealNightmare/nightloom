@@ -230,6 +230,10 @@ describe("describeAuditEvent", () => {
       "asked a local model for a case summary (llama3.2)",
     ],
     [
+      ev("ai_agent.ask", { host: "api.openai.com", model: "gpt-test", local: false }),
+      "asked the agent a question with api.openai.com (gpt-test)",
+    ],
+    [
       ev("ai_provider.create", { label: "Work", host: "api.openai.com", preset: "openai" }),
       "added the AI provider Work (api.openai.com)",
     ],

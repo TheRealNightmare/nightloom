@@ -146,3 +146,70 @@ class AiUsage(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, server_default=func.now()
     )
+
+
+class AgentConversation(Base):
+    """One member's conversation with the AI agent about a case. Private to that member.
+
+    Deleted with the case or the member's account.
+    """
+
+    __tablename__ = "agent_conversations"
+    __table_args__ = (
+        Index("ix_agent_conversations_case_id_user_id", "case_id", "user_id", "updated_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # The first question, shortened.
+    title: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, server_default=func.now()
+    )
+
+
+class AgentMessage(Base):
+    """A question (``user``) or the agent's answer (``assistant``) in a conversation.
+
+    An answer is written by the worker (``queued`` → ``running`` → ``done`` or
+    ``failed``) and may hold ``proposals``: lookups the agent suggests, each
+    run only when the member approves it (``status`` proposed, started or
+    dismissed).
+    """
+
+    __tablename__ = "agent_messages"
+    __table_args__ = (
+        CheckConstraint("role IN ('user', 'assistant')", name="role"),
+        CheckConstraint("status IN ('queued', 'running', 'done', 'failed')", name="status"),
+        Index("ix_agent_messages_conversation_id_created_at", "conversation_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("agent_conversations.id", ondelete="CASCADE")
+    )
+    role: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, default="done", server_default="done")
+    content: Mapped[str | None] = mapped_column(Text)
+    error: Mapped[str | None] = mapped_column(Text)
+    proposals: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default="[]")
+    # The provider that answers (assistant messages); null once it is removed.
+    provider_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("ai_providers.id", ondelete="SET NULL")
+    )
+    preset: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(Text)
+    local: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    entities_sent: Mapped[int] = mapped_column(default=0, server_default="0")
+    person_skipped: Mapped[int] = mapped_column(default=0, server_default="0")
+    truncated: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    input_tokens: Mapped[int | None] = mapped_column()
+    output_tokens: Mapped[int | None] = mapped_column()
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, server_default=func.now()
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

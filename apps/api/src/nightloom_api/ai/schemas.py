@@ -2,12 +2,12 @@
 
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from nightloom_api.ai import summary
-from nightloom_api.ai.models import AiProvider, AiSummary
+from nightloom_api.ai import agent, summary
+from nightloom_api.ai.models import AgentConversation, AgentMessage, AiProvider, AiSummary
 from nightloom_api.ai.presets import PRESETS
 
 Label = Annotated[str, StringConstraints(max_length=80)]
@@ -180,3 +180,94 @@ class UsageOut(BaseModel):
 
     since: datetime
     items: list[UsageRow] = Field(default_factory=list)
+
+
+# --- the agent (``/cases/{id}/agent/conversations``) ---------------------------------------
+
+Question = Annotated[str, StringConstraints(min_length=1, max_length=agent.MAX_QUESTION_CHARS)]
+
+
+class AgentAsk(BaseModel):
+    """``provider_id``: one of your providers; your default when omitted."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    question: Question
+    provider_id: uuid.UUID | None = None
+
+
+class ProposalUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["started", "dismissed"]
+
+
+class ProposalOut(BaseModel):
+    kind: Literal["shuttle", "profile"]
+    # The Shuttle's name, or the profile's ID.
+    name: str
+    title: str
+    entities: list[str]
+    values: list[str]
+    reason: str
+    status: Literal["proposed", "started", "dismissed"]
+
+
+class AgentMessageOut(BaseModel):
+    id: uuid.UUID
+    role: Literal["user", "assistant"]
+    # queued, running, done or failed (questions are always done).
+    status: str
+    content: str | None
+    error: str | None
+    proposals: list[ProposalOut]
+    preset_title: str | None
+    model: str | None
+    local: bool
+    entities_sent: int
+    person_skipped: int
+    truncated: bool
+    created_at: datetime
+    finished_at: datetime | None
+
+    @classmethod
+    def build(cls, row: AgentMessage) -> "AgentMessageOut":
+        stale = agent.is_stale(row)
+        preset = PRESETS.get(row.preset) if row.preset else None
+        return cls(
+            id=row.id,
+            role="assistant" if row.role == "assistant" else "user",
+            status="failed" if stale else row.status,
+            content=row.content,
+            error=agent.STALE_TEXT if stale else row.error,
+            proposals=[ProposalOut.model_validate(p) for p in row.proposals],
+            preset_title=preset.title if preset else row.preset,
+            model=row.model,
+            local=row.local,
+            entities_sent=row.entities_sent,
+            person_skipped=row.person_skipped,
+            truncated=row.truncated,
+            created_at=row.created_at,
+            finished_at=row.finished_at,
+        )
+
+
+class ConversationSummaryOut(BaseModel):
+    id: uuid.UUID
+    title: str
+    created_at: datetime
+    updated_at: datetime
+
+    @classmethod
+    def build(cls, row: AgentConversation) -> "ConversationSummaryOut":
+        return cls(id=row.id, title=row.title, created_at=row.created_at, updated_at=row.updated_at)
+
+
+class ConversationList(BaseModel):
+    """Your conversations in this case, most recent first (at most 20)."""
+
+    items: list[ConversationSummaryOut] = Field(default_factory=list)
+
+
+class ConversationOut(ConversationSummaryOut):
+    messages: list[AgentMessageOut] = Field(default_factory=list)

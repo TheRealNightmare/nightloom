@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 
+import type { AgentProposal } from "../api/agent";
 import { can } from "../api/cases";
 import { RequestAbortedError } from "../api/client";
 import {
@@ -56,9 +57,7 @@ import { useCaseRuns, type RunOptions } from "./graph/useCaseRuns";
 // sigma and graphology are loaded only when there is a graph to draw.
 const GraphView = lazy(() => import("../graph/GraphView"));
 // Opened on demand; most visits never do.
-const SummaryPanel = lazy(() =>
-  import("./summary/SummaryPanel").then((module) => ({ default: module.SummaryPanel })),
-);
+const AiPanel = lazy(() => import("./ai/AiPanel").then((module) => ({ default: module.AiPanel })));
 
 /** How long a finished job's results stay highlighted in the graph. */
 export const PULSE_MS = 4000;
@@ -101,7 +100,7 @@ export function GraphTab() {
   const [revision, setRevision] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [jobsOpen, setJobsOpen] = useState(false);
-  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const [pulse, setPulse] = useState<ReadonlySet<string> | null>(null);
   // Filters live in the query string: shareable, and they survive a reload.
   const [filters, updateFilters] = useUrlFilters();
@@ -422,19 +421,28 @@ export function GraphTab() {
       )}
     </button>
   );
-  const summaryButton = (
+  const aiButton = (
     <button
       type="button"
       className="button"
-      aria-expanded={summaryOpen}
-      aria-controls="case-summary"
+      aria-expanded={aiOpen}
+      aria-controls="case-ai"
       onClick={() => {
-        setSummaryOpen((open) => !open);
+        setAiOpen((open) => !open);
       }}
     >
-      AI summary
+      AI
     </button>
   );
+  // An agent's proposal, approved: the ordinary jobs (one per entity) or a profile run.
+  const runProposal = async (proposal: AgentProposal) => {
+    if (proposal.kind === "profile") {
+      await startRun(proposal.name, proposal.entities);
+    } else {
+      for (const key of proposal.entities) await startJob(proposal.name, key);
+    }
+    setJobsOpen(true);
+  };
   const addEntityButton = canEdit && (
     <button
       type="button"
@@ -542,15 +550,16 @@ export function GraphTab() {
         </div>
       )}
 
-      {summaryOpen && !empty && (
-        <div id="case-summary">
-          <Suspense fallback={<Loading label="Loading the summary…" />}>
-            <SummaryPanel
+      {aiOpen && !empty && (
+        <div id="case-ai">
+          <Suspense fallback={<Loading label="Loading AI…" />}>
+            <AiPanel
               caseId={caseId}
               canRequest={can(current.my_role, "run_shuttles")}
               localOnly={current.ai_local_only}
+              onRun={runProposal}
               onClose={() => {
-                setSummaryOpen(false);
+                setAiOpen(false);
               }}
             />
           </Suspense>
@@ -591,7 +600,7 @@ export function GraphTab() {
               <>
                 {summaryText}
                 <div className="button-row case-graph__actions">
-                  {summaryButton}
+                  {aiButton}
                   {addEntityButton}
                 </div>
               </>

@@ -22,6 +22,7 @@ from nightloom_api.logging import configure_logging
 from nightloom_api.request_id import RequestIdMiddleware
 from nightloom_api.routers import (
     ai,
+    ai_agent,
     ai_summaries,
     audit,
     auth,
@@ -113,6 +114,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ai.router, prefix=resolved.api_prefix)
     app.include_router(ai.usage_router, prefix=resolved.api_prefix)
     app.include_router(ai_summaries.router, prefix=resolved.api_prefix)
+    app.include_router(ai_agent.router, prefix=resolved.api_prefix)
     return app
 
 

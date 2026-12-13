@@ -112,3 +112,43 @@ export function providerOption(provider: AiProvider): string {
       : `${provider.label} (${provider.preset_title})`;
   return `${name} · ${provider.model ?? "no model"}`;
 }
+
+// --- the agent ---------------------------------------------------------------------------
+
+export const AGENT_PRIVACY =
+  "Your conversations are private. The agent sees this case's entities and relationships " +
+  "(nothing person-related) and only proposes lookups: nothing runs until you press Run.";
+export const AGENT_CANNOT_ASK = "Editors and owners can use the agent.";
+export const AGENT_EMPTY =
+  "Ask about this case: what stands out, how things are connected, or what to look up next.";
+export const NEW_CONVERSATION = "New conversation";
+
+/** "Thinking with OpenAI · gpt-test…" */
+export function thinkingText(message: { preset_title: string | null; model: string | null }) {
+  const with_ =
+    message.preset_title !== null && message.model !== null
+      ? ` with ${message.preset_title} · ${message.model}`
+      : "";
+  return `Thinking${with_}…`;
+}
+
+const MAX_SHOWN_VALUES = 3;
+
+/** "DNS records on example.org, www.example.org and 2 more". */
+export function proposalText(proposal: { title: string; values: string[] }): string {
+  const shown = proposal.values.slice(0, MAX_SHOWN_VALUES);
+  const more = proposal.values.length - shown.length;
+  const list =
+    more > 0
+      ? `${shown.join(", ")} and ${String(more)} more`
+      : shown.length > 1
+        ? `${shown.slice(0, -1).join(", ")} and ${shown.at(-1) ?? ""}`
+        : (shown[0] ?? "");
+  return `${proposal.title} on ${list}`;
+}
+
+export function proposalStatusText(status: "proposed" | "started" | "dismissed"): string | null {
+  if (status === "started") return "Started: its progress shows above the graph.";
+  if (status === "dismissed") return "Dismissed.";
+  return null;
+}

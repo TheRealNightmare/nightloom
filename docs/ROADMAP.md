@@ -120,11 +120,11 @@ A simpler interface in *warm clay*, following Shneiderman's eight golden rules (
 
 ## Next: M6 — AI analyst
 
-- [ ] AI analyst (bring your own key, local model servers such as Ollama)
+- [x] AI analyst (bring your own key, local model servers such as Ollama)
   - [x] Providers and keys: each user's own, encrypted, tested by the worker (API)
   - [x] Settings page for providers, and *local AI models only* in case settings
   - [x] First AI feature: a case summary (no person-related data sent), with each user's usage
-- [ ] Agent mode
+- [x] Agent mode: a private conversation about the case that proposes lookups; nothing runs until the analyst approves it
 - [ ] Multilingual entity extraction (including Bangla)
 
 ## M7 — Evidence and interoperability
