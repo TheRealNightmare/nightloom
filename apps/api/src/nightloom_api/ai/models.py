@@ -213,3 +213,44 @@ class AgentMessage(Base):
         DateTime(timezone=True), default=_now, server_default=func.now()
     )
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AiExtraction(Base):
+    """Entities found in text a member pasted, waiting for them to choose which to add.
+
+    Private to that member. Rules find addresses and domains at once; with
+    ``use_ai`` the member's provider adds organizations (and people and
+    places, where the case allows them) in the worker. ``source_text`` is kept
+    only until the worker has read it. Deleted with the case or the member.
+    """
+
+    __tablename__ = "ai_extractions"
+    __table_args__ = (
+        CheckConstraint("status IN ('queued', 'running', 'done', 'failed')", name="status"),
+        Index("ix_ai_extractions_case_id_user_id", "case_id", "user_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    use_ai: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    provider_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("ai_providers.id", ondelete="SET NULL")
+    )
+    preset: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(Text)
+    local: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    status: Mapped[str] = mapped_column(Text, default="done", server_default="done")
+    # The text the model is to read; cleared once it has.
+    source_text: Mapped[str | None] = mapped_column(Text)
+    findings: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default="[]")
+    person_skipped: Mapped[int] = mapped_column(default=0, server_default="0")
+    # The text was longer than the model is sent.
+    truncated: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    error: Mapped[str | None] = mapped_column(Text)
+    input_tokens: Mapped[int | None] = mapped_column()
+    output_tokens: Mapped[int | None] = mapped_column()
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, server_default=func.now()
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

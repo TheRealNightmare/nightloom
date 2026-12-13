@@ -4225,3 +4225,72 @@ tr[data-active="false"] td:first-child {
   color: var(--muted);
   font-size: 14px;
 }
+
+/* ---- Find entities in text (dialog) ---- */
+
+.extract {
+  display: grid;
+  gap: 10px;
+}
+
+.extract__text {
+  min-height: 180px;
+  resize: vertical;
+}
+
+.extract__ai {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.extract__summary {
+  margin: 0;
+}
+
+.extract__findings {
+  display: grid;
+  gap: 6px;
+  max-height: 46vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.extract__finding {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-chip);
+}
+
+.extract__finding input {
+  margin-top: 4px;
+}
+
+.extract__type {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.extract__value {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.extract__extra {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.extract__context {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}

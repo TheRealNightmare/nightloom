@@ -17,10 +17,16 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from nightloom_api.ai import agent, service, summary
+from nightloom_api.ai import agent, extraction, service, summary
 from nightloom_api.ai.client import MAX_RESPONSE_BYTES, Completion, LlmClient, LlmError, make_client
 from nightloom_api.ai.crypto import KeyDecryptionError, decrypt_key
-from nightloom_api.ai.models import AgentConversation, AgentMessage, AiProvider, AiSummary
+from nightloom_api.ai.models import (
+    AgentConversation,
+    AgentMessage,
+    AiExtraction,
+    AiProvider,
+    AiSummary,
+)
 from nightloom_api.auth import clock
 from nightloom_api.auth.models import User
 from nightloom_api.cases.access import Capability, can, effective_role
@@ -399,15 +405,115 @@ async def fail_unfinished_summary(
         return row.status
 
 
+# --- finding names in pasted text ---------------------------------------------------------
+
+
+async def run_extraction(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    settings: Settings,
+    extraction_id: uuid.UUID,
+    http_factory: HttpFactory = summary_http,
+) -> str | None:
+    """Find names in one queued extraction's text; returns its new status."""
+    async with sessionmaker() as db:
+        row = await db.get(AiExtraction, extraction_id, with_for_update=True)
+        if row is None or row.status != "queued":
+            await db.rollback()
+            return None
+        case = await db.get(Case, row.case_id)
+        if case is None:
+            await db.rollback()
+            return None
+        try:
+            provider = await _still_allowed(db, row.user_id, row.provider_id, case)
+        except SummaryRefusedError as refused:
+            await extraction.finish(
+                db, row, completion=None, names=None, person_skipped=0, error=str(refused)
+            )
+            await db.commit()
+            return row.status
+        text = row.source_text or ""
+        # Read now: the case may stop allowing person entities while the model works.
+        allow_person = case.allow_person_entities
+        row.status = "running"
+        db.expunge(provider)
+        await db.commit()
+    completion: Completion | None = None
+    names = None
+    person_skipped = 0
+    error: str | None = None
+    try:
+        key = _key(settings, provider)
+        _check_local(settings, provider)
+        async with http_factory(provider.local) as http:
+            completion = await _client(provider, http, key).complete(
+                provider.model or "",
+                extraction.build_messages(text, allow_person=allow_person),
+                max_tokens=extraction.MAX_ANSWER_TOKENS,
+                temperature=extraction.TEMPERATURE,
+            )
+        names, person_skipped = extraction.parse_names(
+            completion.text, text, allow_person=allow_person
+        )
+    except KeyDecryptionError:
+        error = KEY_UNREADABLE
+    except (LlmError, extraction.ExtractionError) as failure:
+        error = str(failure)
+    except Exception as failure:
+        # Never the error's text: it could hold a request header or the pasted text.
+        logger.error("Extraction %s failed: %s", extraction_id, type(failure).__name__)
+        error = "Finding names failed unexpectedly."
+    async with sessionmaker() as db:
+        current = await db.get(AiExtraction, extraction_id, with_for_update=True)
+        if current is None or current.status != "running":
+            await db.rollback()
+            return None
+        case = await db.get(Case, current.case_id)
+        if names is not None and case is not None and not case.allow_person_entities:
+            kept = [n for n in names if n.type in extraction.wanted_types(allow_person=False)]
+            person_skipped += len(names) - len(kept)
+            names = kept
+        await extraction.finish(
+            db,
+            current,
+            completion=completion,
+            names=names,
+            person_skipped=person_skipped,
+            error=error,
+        )
+        await db.commit()
+        status = current.status
+    logger.info("Extraction %s: %s.", extraction_id, status)
+    return status
+
+
+async def fail_unfinished_extraction(
+    sessionmaker: async_sessionmaker[AsyncSession], extraction_id: uuid.UUID, message: str
+) -> str | None:
+    """Record an extraction its task gave up on (time limit) as failed, if still unfinished."""
+    async with sessionmaker() as db:
+        row = await db.get(AiExtraction, extraction_id, with_for_update=True)
+        if row is None or row.status not in {"queued", "running"}:
+            await db.rollback()
+            return None
+        await extraction.finish(
+            db, row, completion=None, names=None, person_skipped=0, error=message
+        )
+        await db.commit()
+        return row.status
+
+
 __all__ = [
     "TOO_LONG",
     "GraphReader",
     "HttpFactory",
     "default_http",
     "fail_unfinished_agent_reply",
+    "fail_unfinished_extraction",
     "fail_unfinished_summary",
     "run_agent_reply",
     "run_case_summary",
+    "run_extraction",
     "run_provider_test",
     "summary_http",
 ]
