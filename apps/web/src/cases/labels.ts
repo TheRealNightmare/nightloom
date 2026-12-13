@@ -225,6 +225,13 @@ export function describeEvent(event: AuditEvent, members: readonly Member[] = []
       }
       return `asked ${where} for a case summary${used}`;
     }
+    case "evidence.upload":
+    case "evidence.remove": {
+      const sha = text(details["sha256"]);
+      const verb =
+        event.action === "evidence.upload" ? "kept a file as evidence" : "removed a file";
+      return sha === null ? verb : `${verb} (SHA-256 ${sha.slice(0, 12)}…)`;
+    }
     case "authz.denied": {
       if (details["reason"] === "not_a_member") return "was refused access (not a member)";
       if (details["reason"] === "not_view_creator") {

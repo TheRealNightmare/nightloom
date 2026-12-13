@@ -64,6 +64,8 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "ai_summary.create": "AI summary asked for",
   "ai_agent.ask": "AI agent asked",
   "ai_extraction.create": "AI asked to find names in text",
+  "evidence.upload": "Evidence uploaded",
+  "evidence.remove": "Evidence removed",
 };
 
 /** `reason` codes of failed sign-ins and admin actions. */
@@ -220,6 +222,8 @@ export function describeAuditEvent(event: AuditEvent, users: readonly User[] = [
     case "ai_summary.create":
     case "ai_agent.ask":
     case "ai_extraction.create":
+    case "evidence.upload":
+    case "evidence.remove":
       return describeEvent(event);
     case "ai_provider.create":
     case "ai_provider.update":

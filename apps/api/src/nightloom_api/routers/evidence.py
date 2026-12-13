@@ -14,10 +14,13 @@ from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from neo4j.exceptions import DriverError, Neo4jError
 from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from nightloom_api import evidence
 from nightloom_api.cases.access import Capability, CaseAccess, case_access
+from nightloom_api.custody import service as custody
 from nightloom_api.graph.repository import GraphRepository
+from nightloom_api.infra.db import get_session
 from nightloom_api.infra.graph import get_graph_repository
 from nightloom_api.infra.storage import Storage, get_storage
 from nightloom_api.routers.graph import GRAPH_UNAVAILABLE, canonical_key
@@ -29,6 +32,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/cases/{case_id}", tags=["evidence"])
 
 Readable = Annotated[CaseAccess, Depends(case_access(Capability.READ))]
+DbSession = Annotated[AsyncSession, Depends(get_session)]
 Graph = Annotated[GraphRepository, Depends(get_graph_repository)]
 ObjectStorage = Annotated[Storage, Depends(get_storage)]
 
@@ -51,8 +55,14 @@ STORAGE_UNAVAILABLE = "The evidence store is unavailable. Try again later."
         status.HTTP_404_NOT_FOUND: {"description": "No such file in this case"},
     },
 )
-async def get_evidence(name: str, access: Readable, storage: ObjectStorage) -> Response:
-    """One of the case's evidence files, such as a screenshot (members)."""
+async def get_evidence(
+    name: str, access: Readable, storage: ObjectStorage, db: DbSession
+) -> Response:
+    """One of the case's evidence files, such as a screenshot (members).
+
+    Opening a screenshot kept as evidence is recorded in its custody log (once
+    per member every 10 minutes).
+    """
     if not EVIDENCE_NAME.fullmatch(name):
         raise HTTPException(status.HTTP_404_NOT_FOUND, NO_FILE)
     try:
@@ -62,6 +72,9 @@ async def get_evidence(name: str, access: Readable, storage: ObjectStorage) -> R
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, STORAGE_UNAVAILABLE) from error
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, NO_FILE)
+    item = await custody.live_item(db, access.case.id, name.split(".", 1)[0])
+    if item is not None and await custody.record_access(db, item, access.actor):
+        await db.commit()
     return Response(
         content=found.data,
         media_type=found.content_type,

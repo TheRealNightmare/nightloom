@@ -8,6 +8,11 @@ How releases are cut is described in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- Evidence: a case's *Evidence* tab keeps files with the case: PDF, images, text, CSV, JSON, email (`.eml`), HTML, Word, Excel and OpenDocument, up to 25 MB, each checked by its content as well as its name and named by its SHA-256 (a file is kept once per case). Attach a file to an entity and describe it; images open in the browser, everything else downloads, and Nightloom never opens or runs a file. Editors and owners add files, owners remove them with a reason. `/api/v1/cases/{id}/evidence-items`; audit events `evidence.upload` and `evidence.remove`; database migration `0022_evidence_custody`.
+- Chain of custody: every file, screenshots kept by a Shuttle included, has a record of who captured or added it, opened it, attached or described it, checked it and removed it, and when. The log is hash-chained like the audit log and append-only; *Check the file* compares a file with its SHA-256 and *Check the chain* shows whether any event was changed or removed. `/api/v1/cases/{id}/custody`.
+
 ## [0.6.0] - 2026-12-13
 
 The AI analyst. Each user brings their own model provider and key (OpenAI, Anthropic, Gemini and others, or a model server on your own network), and Nightloom puts it to work on a case: a summary of what the case holds, an agent you can ask about it that proposes what to look up next, and a way to find entities in pasted text in any language, Bangla included. Nothing person-related in a case is sent to a provider (text you paste is sent as you pasted it, and only if you ask), nothing an AI proposes runs or is added until you choose it, and a case can be limited to local models.

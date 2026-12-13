@@ -132,7 +132,10 @@ Complete (0.6.0).
 
 ## Next: M7 — Evidence and interoperability
 
-- [ ] Evidence capture with hashes (0.3.0 keeps screenshots as evidence named by their SHA-256; still to come: other files, chain of custody, export)
+- [ ] Evidence capture with hashes (0.3.0 keeps screenshots as evidence named by their SHA-256)
+  - [x] Uploaded files kept as evidence, checked by type and named by their SHA-256
+  - [x] Hash-chained chain of custody for every file, screenshots included, with *Check the file* and *Check the chain*
+  - [ ] Evidence bundle (.zip) with the files, a manifest of hashes and the custody log
 - [ ] Patterns (playbooks)
 - [ ] Import/export: STIX 2.1, GraphML, MISP, PDF
 - [ ] Integrations

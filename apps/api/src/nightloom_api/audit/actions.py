@@ -79,6 +79,8 @@ class AuditAction(StrEnum):
     AI_SUMMARY_CREATE = "ai_summary.create"
     AI_AGENT_ASK = "ai_agent.ask"
     AI_EXTRACTION_CREATE = "ai_extraction.create"
+    EVIDENCE_UPLOAD = "evidence.upload"
+    EVIDENCE_REMOVE = "evidence.remove"
 
 
 class AuditOutcome(StrEnum):
@@ -108,3 +110,4 @@ class TargetType(StrEnum):
     AI_SUMMARY = "ai_summary"
     AI_AGENT = "ai_agent"
     AI_EXTRACTION = "ai_extraction"
+    EVIDENCE = "evidence"

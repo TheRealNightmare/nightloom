@@ -71,6 +71,7 @@ from nightloom_api.audit.service import Actor
 from nightloom_api.auth import clock
 from nightloom_api.cases.models import Case
 from nightloom_api.changes import service as changes
+from nightloom_api.custody import service as custody
 from nightloom_api.graph.repository import (
     EndpointNotFoundError,
     GraphCommitError,
@@ -501,6 +502,17 @@ class JobRun:
                 db,
                 changes.entity_changes(self.case_id, record, observation, job_id=self.job_id),
             )
+            # A screenshot the Shuttle kept becomes evidence, with its custody started.
+            screenshot = (finding.properties or {}).get("screenshot")
+            if isinstance(screenshot, str):
+                await custody.register_capture(
+                    db,
+                    case_id=self.case_id,
+                    name=screenshot,
+                    entity_key=entity.key,
+                    job_id=self.job_id,
+                    shuttle=self.meta.name,
+                )
         if record.created:
             self.stats.entities_created += 1
             self.stats.touch_new(entity.key)
