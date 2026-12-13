@@ -13,7 +13,14 @@ from pydantic import SecretStr
 from sqlalchemy import select
 
 from nightloom_api.ai import service, summary
-from nightloom_api.ai.models import AgentConversation, AgentMessage, AiProvider, AiSummary, AiUsage
+from nightloom_api.ai.models import (
+    AgentConversation,
+    AgentMessage,
+    AiExtraction,
+    AiProvider,
+    AiSummary,
+    AiUsage,
+)
 from nightloom_api.ai.summary import CaseGraph
 from nightloom_api.audit.models import AuditEvent
 from nightloom_api.audit.service import Actor
@@ -29,9 +36,11 @@ from nightloom_worker.ai import (
     KEY_UNREADABLE,
     TOO_LONG,
     fail_unfinished_agent_reply,
+    fail_unfinished_extraction,
     fail_unfinished_summary,
     run_agent_reply,
     run_case_summary,
+    run_extraction,
     run_provider_test,
 )
 
@@ -578,3 +587,125 @@ async def test_an_answer_past_its_time_limit_is_failed(
     assert await fail_unfinished_agent_reply(infra.sessionmaker, message_id, TOO_LONG) == "failed"
     assert (await agent_row(infra, message_id)).error == TOO_LONG
     assert await fail_unfinished_agent_reply(infra.sessionmaker, message_id, TOO_LONG) is None
+
+
+# --- finding names in pasted text ---------------------------------------------------------
+
+PASTED = "বাংলাদেশ ব্যাংক জানিয়েছে, রহিম উদ্দিন example.org দেখেছেন।"
+
+
+async def extraction_case(
+    infra: Infra, make_user: UserFactory, *, allow_person: bool = False
+) -> uuid.UUID:
+    """A queued extraction of PASTED by Ada, with the rules' domain already found."""
+    summary_id, case_id = await summary_case(infra, make_user)
+    async with infra.sessionmaker() as db:
+        queued = await db.get(AiSummary, summary_id)
+        case = await db.get(Case, case_id)
+        assert queued is not None
+        assert queued.requested_by is not None
+        assert case is not None
+        case.allow_person_entities = allow_person
+        row = AiExtraction(
+            case_id=case_id,
+            user_id=queued.requested_by,
+            use_ai=True,
+            provider_id=queued.provider_id,
+            preset="openai",
+            model="gpt-test",
+            status="queued",
+            source_text=PASTED,
+            findings=[
+                {
+                    "type": "domain",
+                    "value": "example.org",
+                    "key": "domain:example.org",
+                    "written": "example.org",
+                    "context": PASTED,
+                    "source": "rules",
+                    "english": None,
+                }
+            ],
+        )
+        db.add(row)
+        await db.commit()
+        return row.id
+
+
+NAMES = json.dumps(
+    {
+        "entities": [
+            {"type": "organization", "name": "বাংলাদেশ ব্যাংক", "english": "Bangladesh Bank"},
+            {"type": "person", "name": "রহিম উদ্দিন"},
+            {"type": "organization", "name": "Made Up Ltd"},
+        ]
+    },
+    ensure_ascii=False,
+)
+
+
+async def extraction_row(infra: Infra, extraction_id: uuid.UUID) -> AiExtraction:
+    async with infra.sessionmaker() as db:
+        row = await db.get(AiExtraction, extraction_id)
+        assert row is not None
+        return row
+
+
+async def test_names_are_added_to_the_rules_findings_and_the_text_forgotten(
+    infra: Infra, make_user: UserFactory
+) -> None:
+    extraction_id = await extraction_case(infra, make_user)
+    requests: list[httpx.Request] = []
+    status = await run_extraction(
+        infra.sessionmaker, settings_with(), extraction_id, chat(NAMES, requests)
+    )
+    assert status == "done"
+    sent = json.loads(requests[0].content)["messages"]
+    assert PASTED in sent[1]["content"]
+    assert "Do not list people or places" in sent[0]["content"]
+    row = await extraction_row(infra, extraction_id)
+    assert row.source_text is None
+    assert [(f["type"], f["value"], f["source"], f["english"]) for f in row.findings] == [
+        ("domain", "example.org", "rules", None),
+        ("organization", "বাংলাদেশ ব্যাংক", "ai", "Bangladesh Bank"),
+    ]
+    # The person the model named anyway is counted, not offered; the invented name is dropped.
+    assert row.person_skipped == 1
+    async with infra.sessionmaker() as db:
+        usage = list(await db.scalars(select(AiUsage)))
+    assert [u.feature for u in usage] == ["extraction"]
+
+
+async def test_people_are_offered_where_the_case_allows_them(
+    infra: Infra, make_user: UserFactory
+) -> None:
+    extraction_id = await extraction_case(infra, make_user, allow_person=True)
+    status = await run_extraction(infra.sessionmaker, settings_with(), extraction_id, chat(NAMES))
+    assert status == "done"
+    row = await extraction_row(infra, extraction_id)
+    assert [f["type"] for f in row.findings] == ["domain", "organization", "person"]
+
+
+async def test_an_unreadable_answer_fails_and_still_counts(
+    infra: Infra, make_user: UserFactory
+) -> None:
+    extraction_id = await extraction_case(infra, make_user)
+    status = await run_extraction(
+        infra.sessionmaker, settings_with(), extraction_id, chat("Here you go!")
+    )
+    assert status == "failed"
+    row = await extraction_row(infra, extraction_id)
+    assert row.source_text is None
+    # The rules' findings stay.
+    assert len(row.findings) == 1
+    async with infra.sessionmaker() as db:
+        assert len(list(await db.scalars(select(AiUsage)))) == 1
+
+
+async def test_an_extraction_past_its_time_limit_is_failed(
+    infra: Infra, make_user: UserFactory
+) -> None:
+    extraction_id = await extraction_case(infra, make_user)
+    assert await fail_unfinished_extraction(infra.sessionmaker, extraction_id, TOO_LONG) == "failed"
+    row = await extraction_row(infra, extraction_id)
+    assert (row.error, row.source_text) == (TOO_LONG, None)

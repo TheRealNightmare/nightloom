@@ -27,6 +27,8 @@ export interface FirstStepsProps {
   onStart: (value: string, type: StartKind, profile: ScanProfile | null) => Promise<void>;
   /** Opens the full "Add entity" form, for every other type. */
   onMoreTypes: () => void;
+  /** Opens "Find entities in text", to start from a report or a post. */
+  onPasteText: () => void;
 }
 
 /**
@@ -39,6 +41,7 @@ export function FirstSteps({
   allowPersonEntities,
   onStart,
   onMoreTypes,
+  onPasteText,
 }: FirstStepsProps) {
   const id = useId();
   const profiles = useProfiles();
@@ -164,6 +167,9 @@ export function FirstSteps({
             ))}
             <button type="button" className="link-button" onClick={onMoreTypes}>
               More types…
+            </button>
+            <button type="button" className="link-button" onClick={onPasteText}>
+              Paste text…
             </button>
           </div>
           {(error ?? (blocked ? PERSON_KIND_REASON : null)) !== null && (

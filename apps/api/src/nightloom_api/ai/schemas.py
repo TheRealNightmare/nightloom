@@ -6,9 +6,17 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from nightloom_api.ai import agent, summary
-from nightloom_api.ai.models import AgentConversation, AgentMessage, AiProvider, AiSummary
+from nightloom_api.ai import agent, extraction, summary
+from nightloom_api.ai.models import (
+    AgentConversation,
+    AgentMessage,
+    AiExtraction,
+    AiProvider,
+    AiSummary,
+)
 from nightloom_api.ai.presets import PRESETS
+from nightloom_api.extraction.rules import MAX_TEXT_CHARS
+from nightloom_core.entities import EntityType
 
 Label = Annotated[str, StringConstraints(max_length=80)]
 Model = Annotated[str, StringConstraints(max_length=200)]
@@ -271,3 +279,70 @@ class ConversationList(BaseModel):
 
 class ConversationOut(ConversationSummaryOut):
     messages: list[AgentMessageOut] = Field(default_factory=list)
+
+
+# --- finding entities in text (``/cases/{id}/extractions``) --------------------------------
+
+PastedText = Annotated[str, StringConstraints(min_length=1, max_length=MAX_TEXT_CHARS)]
+
+
+class ExtractionCreate(BaseModel):
+    """``use_ai``: also find names with your AI provider (``provider_id``, or your default)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: PastedText
+    use_ai: bool = False
+    provider_id: uuid.UUID | None = None
+
+
+class FindingOut(BaseModel):
+    type: EntityType
+    # Normalized, as the graph would hold it, and its key.
+    value: str
+    key: str
+    # As written in the text.
+    written: str
+    # The sentence it was found in.
+    context: str
+    # "rules" or "ai".
+    source: Literal["rules", "ai"]
+    # The name in English, when the model gave one.
+    english: str | None = None
+
+
+class ExtractionOut(BaseModel):
+    id: uuid.UUID
+    # done at once without AI; queued, running, done or failed with it.
+    status: str
+    use_ai: bool
+    findings: list[FindingOut]
+    # Person-related values left out: the case does not allow person entities.
+    person_skipped: int
+    # The model read only the start of a long text.
+    truncated: bool
+    error: str | None
+    preset_title: str | None
+    model: str | None
+    local: bool
+    created_at: datetime
+    finished_at: datetime | None
+
+    @classmethod
+    def build(cls, row: AiExtraction) -> "ExtractionOut":
+        stale = extraction.is_stale(row)
+        preset = PRESETS.get(row.preset) if row.preset else None
+        return cls(
+            id=row.id,
+            status="failed" if stale else row.status,
+            use_ai=row.use_ai,
+            findings=[FindingOut.model_validate(item) for item in row.findings],
+            person_skipped=row.person_skipped,
+            truncated=row.truncated,
+            error=extraction.STALE_TEXT if stale else row.error,
+            preset_title=preset.title if preset else row.preset,
+            model=row.model,
+            local=row.local,
+            created_at=row.created_at,
+            finished_at=row.finished_at,
+        )

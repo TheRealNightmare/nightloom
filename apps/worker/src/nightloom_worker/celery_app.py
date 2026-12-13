@@ -76,6 +76,7 @@ from nightloom_api.jobs import deadlines, result_cache
 from nightloom_api.jobs.models import Job, JobStatus
 from nightloom_api.jobs.queue import (
     AI_AGENT_TASK_NAME,
+    AI_EXTRACTION_TASK_NAME,
     AI_SUMMARY_TASK_NAME,
     AI_TEST_TASK_NAME,
     CHECK_TASK_NAME,
@@ -93,9 +94,11 @@ from nightloom_sdk.registry import RegistryError, default_registry
 from nightloom_worker.ai import (
     TOO_LONG,
     fail_unfinished_agent_reply,
+    fail_unfinished_extraction,
     fail_unfinished_summary,
     run_agent_reply,
     run_case_summary,
+    run_extraction,
     run_provider_test,
 )
 from nightloom_worker.loop import run_bounded
@@ -408,6 +411,33 @@ def agent_reply_task(message_id: str) -> str | None:
     except SoftTimeLimitExceeded:
         logger.error("Agent answer %s hit the worker's soft time limit.", parsed)
         return run_bounded(_agent_reply(settings, parsed, abandoned=True))
+
+
+async def _extract(settings: Settings, extraction_id: uuid.UUID, *, abandoned: bool) -> str | None:
+    engine = db_infra.create_engine(settings)
+    sessionmaker = db_infra.create_sessionmaker(engine)
+    try:
+        if abandoned:
+            return await fail_unfinished_extraction(sessionmaker, extraction_id, TOO_LONG)
+        return await run_extraction(sessionmaker, settings, extraction_id)
+    finally:
+        await bounded(engine.dispose(), CLOSE_SECONDS, "Closing the database engine")
+
+
+@app.task(name=AI_EXTRACTION_TASK_NAME, acks_late=True)
+def extract_entities_task(extraction_id: str) -> str | None:
+    """Find names in pasted text with the member's AI provider. The argument is its ID."""
+    try:
+        parsed = uuid.UUID(extraction_id)
+    except (TypeError, ValueError):
+        logger.error("Ignoring an extraction with an invalid ID.")
+        return None
+    settings = get_settings()
+    try:
+        return run_bounded(_extract(settings, parsed, abandoned=False), catch_soft_limit=True)
+    except SoftTimeLimitExceeded:
+        logger.error("Extraction %s hit the worker's soft time limit.", parsed)
+        return run_bounded(_extract(settings, parsed, abandoned=True))
 
 
 # --- the main process: time limits and lost workers -----------------------------------------

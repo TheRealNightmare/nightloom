@@ -43,6 +43,10 @@ AI_SUMMARY_HARD_LIMIT_SECONDS = 300
 AI_AGENT_TASK_NAME = "nightloom.agent_reply"
 AI_AGENT_SOFT_LIMIT_SECONDS = 240
 AI_AGENT_HARD_LIMIT_SECONDS = 300
+# Finding names in pasted text with the member's AI provider.
+AI_EXTRACTION_TASK_NAME = "nightloom.extract_entities"
+AI_EXTRACTION_SOFT_LIMIT_SECONDS = 240
+AI_EXTRACTION_HARD_LIMIT_SECONDS = 300
 QUEUE_NAME = "shuttles"
 # The broker re-delivers a task not acknowledged within this time. It must be
 # longer than any task can run, or a long job would run twice.
@@ -97,6 +101,9 @@ class JobQueue(Protocol):
 
     async def enqueue_ai_agent(self, message_id: uuid.UUID) -> None:
         """Ask the worker to answer a question to the AI agent."""
+
+    async def enqueue_ai_extraction(self, extraction_id: uuid.UUID) -> None:
+        """Ask the worker to find names in pasted text with the member's AI provider."""
 
     def close(self) -> None:
         """Release connections."""
@@ -175,6 +182,19 @@ class CeleryJobQueue:
         )
         await anyio.to_thread.run_sync(send)
 
+    async def enqueue_ai_extraction(self, extraction_id: uuid.UUID) -> None:
+        send = partial(
+            self._app.send_task,
+            AI_EXTRACTION_TASK_NAME,
+            args=[str(extraction_id)],
+            queue=QUEUE_NAME,
+            soft_time_limit=AI_EXTRACTION_SOFT_LIMIT_SECONDS,
+            time_limit=AI_EXTRACTION_HARD_LIMIT_SECONDS,
+            retry=True,
+            retry_policy={"max_retries": 2, "interval_start": 0.2, "interval_step": 0.5},
+        )
+        await anyio.to_thread.run_sync(send)
+
     def close(self) -> None:
         self._app.close()
 
@@ -189,6 +209,9 @@ __all__ = [
     "AI_AGENT_HARD_LIMIT_SECONDS",
     "AI_AGENT_SOFT_LIMIT_SECONDS",
     "AI_AGENT_TASK_NAME",
+    "AI_EXTRACTION_HARD_LIMIT_SECONDS",
+    "AI_EXTRACTION_SOFT_LIMIT_SECONDS",
+    "AI_EXTRACTION_TASK_NAME",
     "AI_SUMMARY_HARD_LIMIT_SECONDS",
     "AI_SUMMARY_SOFT_LIMIT_SECONDS",
     "AI_SUMMARY_TASK_NAME",

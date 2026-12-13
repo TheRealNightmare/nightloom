@@ -17,7 +17,12 @@ from redis.asyncio import Redis
 
 from nightloom_api.config import Settings, get_settings
 from nightloom_api.jobs import result_cache
-from nightloom_api.jobs.queue import AI_AGENT_TASK_NAME, AI_SUMMARY_TASK_NAME, TASK_NAME
+from nightloom_api.jobs.queue import (
+    AI_AGENT_TASK_NAME,
+    AI_EXTRACTION_TASK_NAME,
+    AI_SUMMARY_TASK_NAME,
+    TASK_NAME,
+)
 from nightloom_worker import celery_app
 from support import TEST_DATABASE_URL, TEST_VALKEY_URL, graph_test_settings, run_in_thread
 
@@ -739,3 +744,19 @@ def test_a_restarted_worker_fails_the_jobs_its_previous_run_left(
     get_settings.cache_clear()
     assert (reaped, finished) == (1, [previous])
     assert left == [False, True, True]
+
+
+def test_extractions_fail_cleanly_at_the_soft_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert AI_EXTRACTION_TASK_NAME in celery_app.app.tasks
+    assert celery_app.extract_entities_task.run("not-a-uuid") is None
+    calls: list[bool] = []
+
+    async def fake(settings: Settings, extraction_id: uuid.UUID, *, abandoned: bool) -> str | None:
+        calls.append(abandoned)
+        if not abandoned:
+            raise SoftTimeLimitExceeded
+        return "failed"
+
+    monkeypatch.setattr(celery_app, "_extract", fake)
+    assert celery_app.extract_entities_task.run(str(uuid.uuid4())) == "failed"
+    assert calls == [False, True]

@@ -125,7 +125,7 @@ A simpler interface in *warm clay*, following Shneiderman's eight golden rules (
   - [x] Settings page for providers, and *local AI models only* in case settings
   - [x] First AI feature: a case summary (no person-related data sent), with each user's usage
 - [x] Agent mode: a private conversation about the case that proposes lookups; nothing runs until the analyst approves it
-- [ ] Multilingual entity extraction (including Bangla)
+- [x] Multilingual entity extraction (including Bangla): find entities in pasted text by rules and, optionally, with AI; you tick what is added
 
 ## M7 — Evidence and interoperability
 

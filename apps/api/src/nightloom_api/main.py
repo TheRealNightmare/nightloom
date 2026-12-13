@@ -30,6 +30,7 @@ from nightloom_api.routers import (
     changes,
     evidence,
     export,
+    extractions,
     graph,
     health,
     jobs,
@@ -115,6 +116,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ai.usage_router, prefix=resolved.api_prefix)
     app.include_router(ai_summaries.router, prefix=resolved.api_prefix)
     app.include_router(ai_agent.router, prefix=resolved.api_prefix)
+    app.include_router(extractions.router, prefix=resolved.api_prefix)
     return app
 
 
