@@ -82,7 +82,9 @@ jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The suite takes 11-15 minutes on a normal runner and was cut off at 98% by a
+    # 15-minute limit on slower ones (December 2026): leave headroom.
+    timeout-minutes: 25
     # The database and graph tests (markers `db`, `graph`) need PostgreSQL,
     # Valkey and Neo4j. Same image tags as deploy/compose.yaml. Service
     # containers cannot take a command, so Valkey runs without a password here;
