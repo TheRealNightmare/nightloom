@@ -4335,6 +4335,32 @@ tr[data-active="false"] td:first-child {
   margin: 0 0 12px;
 }
 
+.evidence__bundle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.evidence__bundle .section__hint {
+  margin: 0;
+}
+
+.bundle__all {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.bundle__list {
+  max-height: 340px;
+  margin: 0;
+  padding: 4px 2px;
+  overflow-y: auto;
+  list-style: none;
+}
+
 .evidence-list {
   display: grid;
   gap: 10px;

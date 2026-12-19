@@ -5,9 +5,15 @@ and the graph a stand-in: case deletion and screenshots need nothing more.
 """
 
 import hashlib
+import io
+import json
+import subprocess
+import sys
 import uuid
+import zipfile
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -367,3 +373,199 @@ async def test_deleting_the_case_takes_its_evidence_and_log(world: World, infra:
         assert list(await db.scalars(select(EvidenceItem.id))) == []
         assert list(await db.scalars(select(CustodyEvent.id))) == []
     assert world.storage.s3.objects == {}
+
+
+# --- evidence bundles ------------------------------------------------------------------------
+
+
+def _bundle_url(world: World) -> str:
+    return f"{PREFIX}/cases/{world.case_id}/evidence-bundle"
+
+
+def _unpack(body: bytes, where: Path) -> Path:
+    with zipfile.ZipFile(io.BytesIO(body)) as archive:
+        names = archive.namelist()
+        archive.extractall(where)
+    folders = {name.split("/", 1)[0] for name in names}
+    assert len(folders) == 1
+    return where / folders.pop()
+
+
+def _verify(folder: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603 - our own script, on files we wrote
+        [sys.executable, "-I", str(folder / "verify.py")],
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=folder.parent,
+    )
+
+
+async def test_owners_download_a_bundle_that_checks_itself(
+    world: World, infra: Infra, tmp_path: Path
+) -> None:
+    pdf = (await upload(world.owner, world, entity_key="domain:example.org")).json()
+    png = (await upload(world.owner, world, PNG, "shot.png", description="Login page")).json()
+
+    check = await world.owner.get(f"{_bundle_url(world)}/check")
+    assert check.status_code == 200, check.text
+    assert check.json()["items"] == 2
+    assert check.json()["bytes"] == len(PDF) + len(PNG)
+
+    response = await world.owner.get(_bundle_url(world))
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "application/zip"
+    assert response.headers["content-disposition"].startswith(
+        'attachment; filename="nightloom-evidence-phishing-campaign-'
+    )
+    bundle_sha = hashlib.sha256(response.content).hexdigest()
+    assert response.headers["x-bundle-sha256"] == bundle_sha
+
+    folder = _unpack(response.content, tmp_path)
+    assert sorted(p.name for p in folder.iterdir()) == [
+        "README.txt",
+        "SHA256SUMS",
+        "custody.jsonl",
+        "files",
+        "manifest.json",
+        "verify.py",
+    ]
+    assert (folder / "files" / f"{PDF_SHA}.pdf").read_bytes() == PDF
+    manifest = json.loads((folder / "manifest.json").read_text())
+    assert manifest["format"] == "nightloom-evidence-bundle"
+    assert manifest["case"]["title"] == "Phishing campaign"
+    assert manifest["exported_by"] == "Ada Analyst"
+    first, second = manifest["items"]
+    assert first["id"] == pdf["id"] and first["file"] == f"files/{PDF_SHA}.pdf"
+    assert first["check"] == "matches" and first["entity_key"] == "domain:example.org"
+    assert first["added_by"] == "Ada Analyst" and first["filename"] == "report.pdf"
+    assert second["id"] == png["id"] and second["description"] == "Login page"
+    assert manifest["custody"]["events"] == 2
+    assert len((folder / "custody.jsonl").read_text().splitlines()) == 2
+
+    result = _verify(folder)
+    assert result.returncode == 0, result.stdout
+    assert result.stdout.startswith("OK: 6 checksums, 2 files and 2 custody events match.")
+
+    # The bundle's own hash is in the custody log and the audit log.
+    async with infra.sessionmaker() as db:
+        exported = list(
+            await db.scalars(select(CustodyEvent).where(CustodyEvent.action == "exported"))
+        )
+        assert len(exported) == 2
+        assert {e.details["bundle_sha256"] for e in exported} == {bundle_sha}
+        assert all(e.details["included"] for e in exported)
+        event = await db.scalar(select(AuditEvent).where(AuditEvent.action == "evidence.export"))
+        assert event is not None
+        assert event.details["bundle_sha256"] == bundle_sha
+        assert event.details["items"] == 2 and event.details["chosen"] is False
+    chain = (await world.owner.get(f"{PREFIX}/cases/{world.case_id}/custody/verify")).json()
+    assert chain == {"ok": True, "events": 4, "first_broken_id": None}
+
+
+async def test_a_changed_bundle_does_not_check_out(world: World, tmp_path: Path) -> None:
+    await upload(world.owner, world)
+    await upload(world.owner, world, PNG, "shot.png")
+    body = (await world.owner.get(_bundle_url(world))).content
+
+    changed_file = _unpack(body, tmp_path / "a")
+    (changed_file / "files" / f"{PDF_SHA}.pdf").write_bytes(PDF + b"x")
+    result = _verify(changed_file)
+    assert result.returncode == 1
+    assert f"files/{PDF_SHA}.pdf: does not match SHA256SUMS" in result.stdout
+
+    changed_log = _unpack(body, tmp_path / "b")
+    log = changed_log / "custody.jsonl"
+    lines = log.read_text().splitlines()
+    first = json.loads(lines[0])
+    first["actor_label"] = "someone else"
+    log.write_text("\n".join([json.dumps(first), *lines[1:]]) + "\n")
+    result = _verify(changed_log)
+    assert result.returncode == 1
+    assert f"custody event {first['id']}: was changed" in result.stdout
+
+    shortened = _unpack(body, tmp_path / "c")
+    log = shortened / "custody.jsonl"
+    log.write_text(log.read_text().splitlines()[0] + "\n")
+    # Rewrite SHA256SUMS too, as someone hiding it would.
+    sums = (shortened / "SHA256SUMS").read_text().splitlines()
+    digest = hashlib.sha256(log.read_bytes()).hexdigest()
+    (shortened / "SHA256SUMS").write_text(
+        "\n".join(f"{digest}  custody.jsonl" if s.endswith("custody.jsonl") else s for s in sums)
+        + "\n"
+    )
+    result = _verify(shortened)
+    assert result.returncode == 1
+    assert "custody.jsonl does not end where manifest.json says it ends" in result.stdout
+
+
+async def test_a_bundle_of_chosen_files(world: World, tmp_path: Path) -> None:
+    pdf = (await upload(world.owner, world)).json()
+    png = (await upload(world.owner, world, PNG, "shot.png")).json()
+    url = _bundle_url(world)
+
+    only = await world.owner.get(url, params={"item": png["id"]})
+    assert only.status_code == 200, only.text
+    names = zipfile.ZipFile(io.BytesIO(only.content)).namelist()
+    assert [n.split("/", 1)[1] for n in names if "/files/" in n] == [f"files/{png['sha256']}.png"]
+    manifest = json.loads(
+        _unpack(only.content, tmp_path / "a").joinpath("manifest.json").read_text()
+    )
+    assert [i["id"] for i in manifest["items"]] == [png["id"]]
+    # The custody log is always the whole case's, so its chain still checks out.
+    assert manifest["custody"]["events"] == 2
+    assert _verify(tmp_path / "a" / names[0].split("/", 1)[0]).returncode == 0
+
+    rest = await world.owner.get(f"{url}/check", params={"exclude": png["id"]})
+    assert rest.json()["items"] == 1
+
+    both = await world.owner.get(url, params={"item": pdf["id"], "exclude": png["id"]})
+    assert both.status_code == 422
+    unknown = await world.owner.get(f"{url}/check", params={"item": str(uuid.uuid4())})
+    assert unknown.status_code == 422
+    assert unknown.json()["detail"] == "Some of the chosen files are not kept in this case."
+
+
+async def test_a_missing_file_is_listed_not_included(
+    world: World, infra: Infra, tmp_path: Path
+) -> None:
+    pdf = (await upload(world.owner, world)).json()
+    await upload(world.owner, world, PNG, "shot.png")
+    await world.storage.s3.delete_object(
+        Bucket=world.storage.bucket, Key=evidence.object_key(world.case_id, f"{PDF_SHA}.pdf")
+    )
+
+    response = await world.owner.get(_bundle_url(world))
+    assert response.status_code == 200, response.text
+    folder = _unpack(response.content, tmp_path)
+    manifest = json.loads((folder / "manifest.json").read_text())
+    missing = next(i for i in manifest["items"] if i["id"] == pdf["id"])
+    assert missing["check"] == "missing" and missing["file"] is None
+    assert not (folder / "files" / f"{PDF_SHA}.pdf").exists()
+    assert "1 could not be included" in (folder / "README.txt").read_text()
+    assert _verify(folder).returncode == 0
+    async with infra.sessionmaker() as db:
+        event = await db.scalar(
+            select(CustodyEvent).where(
+                CustodyEvent.action == "exported", CustodyEvent.evidence_id == uuid.UUID(pdf["id"])
+            )
+        )
+        assert event is not None
+        assert event.details["included"] is False and event.details["problem"] == "missing"
+
+
+async def test_only_owners_download_bundles(
+    world: World, make_user: UserFactory, new_client: ClientFactory
+) -> None:
+    url = _bundle_url(world)
+    assert (await world.owner.get(url)).status_code == 409  # nothing kept yet
+    await upload(world.owner, world)
+    editor = await member(world, make_user, new_client, "eve@example.org", "editor")
+    assert (await editor.get(url)).status_code == 403
+    assert (await editor.get(f"{url}/check")).status_code == 403
+    item = (await world.owner.get(world.url)).json()["items"][0]
+    removed = await world.owner.post(
+        f"{world.url}/{item['id']}/remove", json={"reason": "Wrong file"}, headers=csrf(world.owner)
+    )
+    assert removed.status_code == 200
+    assert (await world.owner.get(f"{url}/check")).status_code == 409

@@ -6,6 +6,11 @@
  * Uploads send the file itself as the request body (at most 25 MB). Refusals
  * carry user-safe messages: `409` (the case keeps this file already; closed
  * case), `413` (too large), `415` (not a kept file type).
+ *
+ * Evidence bundles (`/cases/{id}/evidence-bundle`, owners) download through a
+ * plain link like the graph export, after `…/evidence-bundle/check` has run
+ * the same checks (403, 409, 413, 422, 429). Mirrors
+ * apps/api/src/nightloom_api/routers/evidence_bundle.py.
  */
 import { API_BASE, apiRequest, UnexpectedResponseError, type ApiRequestOptions } from "./client";
 
@@ -24,6 +29,7 @@ export const CUSTODY_ACTIONS = [
   "described",
   "verified",
   "removed",
+  "exported",
 ] as const;
 export type CustodyAction = (typeof CUSTODY_ACTIONS)[number];
 
@@ -241,4 +247,73 @@ export async function verifyCustody(
     events: body["events"],
     first_broken_id: body["first_broken_id"],
   };
+}
+
+// --- evidence bundles ------------------------------------------------------------------
+
+/** How many files a bundle request may name (included or left out). */
+export const MAX_BUNDLE_CHOSEN = 100;
+
+/** All the case's files (`{}`), the ones named, or all but the ones named. */
+export interface BundleSelection {
+  item?: string[];
+  exclude?: string[];
+}
+
+/** Mirrors `BundleCheckOut`. */
+export interface BundleCheck {
+  items: number;
+  bytes: number;
+  max_items: number;
+  max_bytes: number;
+  exports_remaining: number;
+}
+
+/**
+ * The shortest way to name the ticked files: none (all of them), the ticked
+ * ones or the unticked ones. `null` when both lists are too long for a link.
+ */
+export function bundleSelection(
+  all: readonly string[],
+  ticked: ReadonlySet<string>,
+): BundleSelection | null {
+  const chosen = all.filter((id) => ticked.has(id));
+  if (chosen.length === all.length) return {};
+  const left = all.filter((id) => !ticked.has(id));
+  if (chosen.length <= left.length && chosen.length <= MAX_BUNDLE_CHOSEN) return { item: chosen };
+  if (left.length <= MAX_BUNDLE_CHOSEN) return { exclude: left };
+  return chosen.length <= MAX_BUNDLE_CHOSEN ? { item: chosen } : null;
+}
+
+function bundleQuery(selection: BundleSelection): string {
+  const params = new URLSearchParams();
+  for (const id of selection.item ?? []) params.append("item", id);
+  for (const id of selection.exclude ?? []) params.append("exclude", id);
+  const query = params.toString();
+  return query === "" ? "" : `?${query}`;
+}
+
+const bundlePath = (caseId: string) => `/cases/${encodeURIComponent(caseId)}/evidence-bundle`;
+
+/** The download link (relative, same origin). */
+export function bundleUrl(caseId: string, selection: BundleSelection): string {
+  return `${API_BASE}${bundlePath(caseId)}${bundleQuery(selection)}`;
+}
+
+/** GET …/evidence-bundle/check: would this bundle be allowed? Throws the API's refusal. */
+export async function checkBundle(
+  caseId: string,
+  selection: BundleSelection,
+  options: CallOptions = {},
+): Promise<BundleCheck> {
+  const body = await apiRequest(`${bundlePath(caseId)}/check${bundleQuery(selection)}`, options);
+  if (
+    !isRecord(body) ||
+    !["items", "bytes", "max_items", "max_bytes", "exports_remaining"].every(
+      (key) => typeof body[key] === "number",
+    )
+  ) {
+    throw new UnexpectedResponseError(200);
+  }
+  return body as unknown as BundleCheck;
 }

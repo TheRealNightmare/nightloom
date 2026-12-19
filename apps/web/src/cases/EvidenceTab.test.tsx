@@ -1,13 +1,14 @@
 /** The Evidence tab: listing, uploading, checking, history, removal and the custody chain. */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CustodyEvent, EvidenceDetail, EvidenceItem } from "../api/custody";
+import { downloader } from "../api/export";
 import { CASE_ID, serveCase } from "../test/caseFixtures";
 import { clearCookies, FakeApi, json } from "../test/fakeApi";
 import { renderApp } from "../test/renderApp";
-import { EVIDENCE_NONE } from "./evidenceText";
+import { BUNDLE_STARTED, EVIDENCE_NONE } from "./evidenceText";
 
 let api: FakeApi;
 const path = `/cases/${CASE_ID}`;
@@ -63,6 +64,7 @@ beforeEach(() => {
 
 afterEach(() => {
   clearCookies();
+  vi.restoreAllMocks();
 });
 
 async function openTab(url = `${path}/evidence`, options: Parameters<typeof serveCase>[1] = {}) {
@@ -207,5 +209,47 @@ describe("Evidence tab", () => {
     await openTab();
     await userEvent.click(await screen.findByRole("button", { name: "Check the chain" }));
     expect(await screen.findByText(/Broken at event 5/)).toBeVisible();
+  });
+
+  it("lets owners download a bundle of the files they tick", async () => {
+    const start = vi.spyOn(downloader, "start").mockImplementation(() => undefined);
+    listed = [item(), item({ id: "e-2", filename: "shot.png", size: 2048, entity_key: null })];
+    const BUNDLE = `${path}/evidence-bundle`;
+    api.on("GET", `${BUNDLE}/check?item=e-2`, () =>
+      json({ items: 1, bytes: 2048, max_items: 500, max_bytes: 1, exports_remaining: 9 }),
+    );
+    await openTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Download evidence bundle…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Download evidence bundle" });
+    expect(await within(dialog).findByRole("status")).toHaveTextContent(
+      "All 2 files, about 14 KB.",
+    );
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: /report\.pdf/ }));
+    expect(within(dialog).getByRole("status")).toHaveTextContent("1 of 2 files, about 2 KB.");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Download bundle" }));
+    expect(start).toHaveBeenCalledWith(`/api/v1${BUNDLE}?item=e-2`);
+    expect(await screen.findByText(BUNDLE_STARTED)).toBeVisible();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("shows why a bundle was refused, and starts nothing", async () => {
+    const start = vi.spyOn(downloader, "start").mockImplementation(() => undefined);
+    api.on("GET", `${path}/evidence-bundle/check`, () =>
+      json({ detail: "You can start at most 10 exports every 10 minutes." }, 429),
+    );
+    await openTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Download evidence bundle…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Download evidence bundle" });
+    await userEvent.click(await within(dialog).findByRole("button", { name: "Download bundle" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "You can start at most 10 exports every 10 minutes.",
+    );
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("offers bundles to owners only", async () => {
+    await openTab(`${path}/evidence`, { role: "editor" });
+    await screen.findByRole("listitem", { name: "report.pdf" });
+    expect(screen.queryByRole("button", { name: "Download evidence bundle…" })).toBeNull();
   });
 });

@@ -3,7 +3,8 @@
  * with its SHA-256 and history, and the case's chain of custody.
  *
  * Every member reads, opens and checks evidence; editors and owners upload and
- * attach it (in an open case); owners remove it, with a reason. `?entity=`
+ * attach it (in an open case); owners remove it, with a reason, and download
+ * evidence bundles (BundleDialog). `?entity=`
  * shows what is attached to one entity, and uploads made there attach to it.
  */
 import { useEffect, useId, useState, type SubmitEvent } from "react";
@@ -27,10 +28,12 @@ import {
 import { can } from "../api/cases";
 import { Modal } from "../components/Modal";
 import { formatTimestamp } from "../domain/format";
+import { BundleDialog } from "./BundleDialog";
 import { useCase } from "./caseContext";
 import { entityChangesPath } from "./changesText";
 import { describeCaseError } from "./errors";
 import {
+  BUNDLE_STARTED,
   chainText,
   CUSTODY_INTRO,
   custodyText,
@@ -449,6 +452,8 @@ export function EvidenceTab() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const [removing, setRemoving] = useState<EvidenceItem | null>(null);
+  const [bundling, setBundling] = useState(false);
+  const [bundleStarted, setBundleStarted] = useState(false);
   const requestKey = `${entity ?? ""}#${String(version)}`;
   const canEdit = can(current.my_role, "edit") && current.status === "open";
   const canRemove = can(current.my_role, "manage");
@@ -481,6 +486,24 @@ export function EvidenceTab() {
           Evidence
         </h2>
         <p className="section__hint">{EVIDENCE_INTRO}</p>
+        {canRemove && rows !== null && rows.length > 0 && (
+          <div className="evidence__bundle">
+            <button
+              type="button"
+              className="button"
+              onClick={() => {
+                setBundling(true);
+              }}
+            >
+              Download evidence bundle…
+            </button>
+            {bundleStarted && (
+              <p className="section__hint" role="status">
+                {BUNDLE_STARTED}
+              </p>
+            )}
+          </div>
+        )}
         {entity !== null && (
           <p className="evidence__filter">
             Evidence for <Link to={graphLink(caseId, entity)}>{entityValue(entity)}</Link> ·{" "}
@@ -512,6 +535,21 @@ export function EvidenceTab() {
         )}
       </section>
       <CustodyLog caseId={caseId} version={version} />
+      {bundling && (
+        <BundleDialog
+          caseId={caseId}
+          entity={entity}
+          onClose={() => {
+            setBundling(false);
+          }}
+          onStarted={() => {
+            setBundling(false);
+            setBundleStarted(true);
+            // The export's custody events are written before the download starts.
+            window.setTimeout(refresh, 1500);
+          }}
+        />
+      )}
       {removing !== null && (
         <RemoveDialog
           caseId={caseId}
