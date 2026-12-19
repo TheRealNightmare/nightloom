@@ -4304,12 +4304,14 @@ tr[data-active="false"] td:first-child {
   margin: 8px 0 18px;
 }
 
-.evidence-upload input[type="file"] {
+.evidence-upload input[type="file"],
+.import__file {
   font: inherit;
   color: var(--muted);
 }
 
-.evidence-upload input[type="file"]::file-selector-button {
+.evidence-upload input[type="file"]::file-selector-button,
+.import__file::file-selector-button {
   margin-right: 12px;
   padding: 8px 16px;
   border: 1px solid var(--line);

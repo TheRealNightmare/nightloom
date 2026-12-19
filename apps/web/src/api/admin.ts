@@ -39,6 +39,7 @@ export const AUDIT_ACTIONS = [
   "case.member_remove",
   "case.graph_delete",
   "case.export",
+  "case.import",
   "entity.create",
   "entity.delete",
   "relationship.create",

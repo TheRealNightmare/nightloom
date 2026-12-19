@@ -214,7 +214,7 @@ Twenty are passive: they ask third parties and never contact the target (`typosq
 - **Ariadne's Thread** — find how two entities are connected.
 - **Evidence capture** — stored artifacts with cryptographic hashes. *In the next release: files kept with a case (PDF, images, text, email, office documents) and screenshots, each named by its SHA-256, with a hash-chained chain of custody (Case → Evidence). Owners download an **evidence bundle**: one ZIP with the files, a manifest of their hashes, the chain of custody and a small script that checks it all.*
 - **Patterns** — reusable investigation playbooks.
-- **Import/export** — STIX 2.1, GraphML, MISP, PDF. *In the next release: STIX 2.1 export (GraphML export is already there). Still to come: STIX import, MISP and PDF reports.*
+- **Import/export** — STIX 2.1, GraphML, MISP, PDF. *In the next release: STIX 2.1 export, and STIX import (from OpenCTI, MISP or a Nightloom export: review what a bundle holds, then add what you tick). GraphML export is already there. Still to come: MISP and PDF reports.*
 
 ## Tech stack
 

@@ -45,6 +45,7 @@ from nightloom_api.routers import (
     schedules,
     schema,
     shuttles,
+    stix_imports,
     users,
     views,
 )
@@ -121,6 +122,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(extractions.router, prefix=resolved.api_prefix)
     app.include_router(evidence_items.router, prefix=resolved.api_prefix)
     app.include_router(evidence_bundle.router, prefix=resolved.api_prefix)
+    app.include_router(stix_imports.router, prefix=resolved.api_prefix)
     return app
 
 

@@ -30,6 +30,7 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "case.member_remove": "Member removed",
   "case.graph_delete": "Case graph deleted",
   "case.export": "Graph exported",
+  "case.import": "STIX bundle imported",
   "entity.create": "Entity added",
   "entity.delete": "Entity deleted",
   "relationship.create": "Relationship added",
@@ -182,6 +183,17 @@ export function describeAuditEvent(event: AuditEvent, users: readonly User[] = [
       return failed
         ? `tried to export the graph${reasonSuffix({ reason: details["error"] })}`
         : `exported the graph as ${text(details["format"])?.toUpperCase() ?? "a file"}`;
+    case "case.import": {
+      const entities = typeof details["entities"] === "number" ? details["entities"] : 0;
+      const relationships =
+        typeof details["relationships"] === "number" ? details["relationships"] : 0;
+      const what =
+        `${String(entities)} ${entities === 1 ? "entity" : "entities"}` +
+        (relationships > 0
+          ? ` and ${String(relationships)} ${relationships === 1 ? "relationship" : "relationships"}`
+          : "");
+      return `imported ${what} from a STIX bundle`;
+    }
     case "entity.create":
       return `added an entity${typeSuffix(details)}`;
     case "entity.delete":

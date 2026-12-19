@@ -360,7 +360,8 @@
   box-shadow: var(--shadow-raised-sm);
 }
 
-.evidence-upload input[type="file"]::file-selector-button {
+.evidence-upload input[type="file"]::file-selector-button,
+.import__file::file-selector-button {
   border-color: transparent;
   box-shadow: var(--shadow-raised-sm);
 }
