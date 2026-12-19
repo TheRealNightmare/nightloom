@@ -3,11 +3,13 @@
 import csv
 import io
 import json
+import re
 import zipfile
 from pathlib import Path
 from typing import Any
 
 from lxml import etree
+from stix2validator import ValidationOptions, validate_parsed_json
 
 from nightloom_api.export.formats import GRAPHML_NAMESPACE
 
@@ -82,3 +84,27 @@ def read_csv(text: str) -> list[dict[str, str]]:
 def read_json(data: bytes) -> dict[str, Any]:
     result: dict[str, Any] = json.loads(data)
     return result
+
+
+# Best practices the export departs from on purpose (see ARCHITECTURE, "STIX 2.1"):
+# 103 deterministic UUIDv5 IDs for SDOs and SROs (so re-exports merge), 202 Nightloom's
+# relationship types, 244 platform names as account types (both open vocabularies).
+ALLOWED_STIX_WARNINGS = frozenset({"103", "202", "244"})
+
+
+def validate_stix(data: bytes) -> dict[str, Any]:
+    """Parse a STIX 2.1 bundle and validate it with the OASIS validator.
+
+    Returns the bundle. Fails on any error, and on any best-practice warning
+    other than :data:`ALLOWED_STIX_WARNINGS`.
+    """
+    bundle: dict[str, Any] = json.loads(data)
+    result = validate_parsed_json(bundle, ValidationOptions(version="2.1"))
+
+    def allowed(warning: object) -> bool:
+        code = re.search(r"\{(\d+)\}", str(warning))
+        return code is not None and code.group(1) in ALLOWED_STIX_WARNINGS
+
+    problems = [str(e) for e in result.errors] + [str(w) for w in result.warnings if not allowed(w)]
+    assert result.is_valid and not problems, "\n".join(problems)
+    return bundle

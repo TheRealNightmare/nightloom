@@ -215,8 +215,8 @@ async def export_case(
 ) -> StreamingResponse:
     """Download the case's graph (any member), streamed.
 
-    ``format`` is ``json``, ``graphml`` or ``csv`` (a ZIP of two CSV files and
-    a README). Person-related entities are redacted unless
+    ``format`` is ``json``, ``graphml``, ``csv`` (a ZIP of two CSV files and
+    a README) or ``stix`` (a STIX 2.1 bundle). Person-related entities are redacted unless
     ``include_person_data=true``, which needs the case owner role and a
     ``reason`` of at least 10 characters. At most 100,000 entities (413), and
     at most 10 exports per user every 10 minutes (429).
