@@ -294,6 +294,22 @@ describe("export", () => {
     );
   });
 
+  it("exports a STIX 2.1 bundle", async () => {
+    const start = vi.spyOn(downloader, "start").mockImplementation(() => undefined);
+    api.on("GET", checkPath("format=stix"), () => json(COUNTS));
+    const { user, dialog } = await openExport("viewer");
+
+    const stix = dialog.getByRole("radio", { name: /STIX 2\.1/ });
+    expect(stix).toHaveAccessibleName(/OpenCTI or MISP/);
+    await user.click(stix);
+    await user.click(dialog.getByRole("button", { name: "Download" }));
+
+    await waitFor(() => {
+      expect(start).toHaveBeenCalledWith(`/api/v1${path}/export?format=stix`);
+    });
+    expect(screen.getByText("Your STIX 2.1 export is downloading.")).toBeVisible();
+  });
+
   it("lets owners include person data with a reason", async () => {
     const start = vi.spyOn(downloader, "start").mockImplementation(() => undefined);
     const query = "format=csv&include_person_data=true&reason=For+the+owner%27s+review";

@@ -117,6 +117,7 @@ describe("describeAuditEvent", () => {
       "failed to remove a deleted case's graph",
     ],
     [ev("case.export", { format: "graphml" }), "exported the graph as GRAPHML"],
+    [ev("case.export", { format: "stix" }), "exported the graph as STIX"],
     [
       ev("case.export", { error: "too_large" }, { outcome: "failure" }),
       "tried to export the graph (too large)",

@@ -22,6 +22,7 @@ dev = [
     "pytest-asyncio>=1.2",
     "pytest-cov>=7.0",
     "ruff>=0.17.5",
+    "stix2-validator>=3.3.2",
     "types-aiobotocore[s3]>=2.25.1,<2.26",
 ]
 
@@ -168,6 +169,11 @@ ignore_missing_imports = true
 # lxml (used by the tests to validate GraphML exports) ships no type information.
 [[tool.mypy.overrides]]
 module = ["lxml", "lxml.*"]
+ignore_missing_imports = true
+
+# stix2-validator (used by the tests to validate STIX exports) ships no type information.
+[[tool.mypy.overrides]]
+module = ["stix2validator", "stix2validator.*"]
 ignore_missing_imports = true
 
 [tool.pydantic-mypy]

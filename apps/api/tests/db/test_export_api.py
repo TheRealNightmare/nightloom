@@ -15,7 +15,14 @@ from pydantic import SecretStr
 from redis.asyncio import Redis
 from sqlalchemy import select, text
 
-from export_checks import graphml_items, read_csv, read_json, read_zip, validate_graphml
+from export_checks import (
+    graphml_items,
+    read_csv,
+    read_json,
+    read_zip,
+    validate_graphml,
+    validate_stix,
+)
 from nightloom_api.audit.models import AuditEvent
 from nightloom_api.auth.models import Role, User
 from nightloom_api.export import service
@@ -43,7 +50,8 @@ REASON = "Handing the findings to the owner's security team."
 # Fictional person data: never in a redacted export, never in an audit event.
 PERSON_VALUES = ("alice@example.net", "Alice Example", "alice example")
 FILENAME = re.compile(
-    r'^attachment; filename="nightloom-example-exposure-review-\d{8}T\d{6}Z\.(json|graphml|zip)"$'
+    r'^attachment; filename="nightloom-example-exposure-review-\d{8}T\d{6}Z'
+    r'\.(json|graphml|zip|stix\.json)"$'
 )
 
 
@@ -245,6 +253,33 @@ async def test_graphml_export_is_valid(world: World) -> None:
     person = next(node for node in nodes if node["type"] == "person")
     assert person["value"] == REDACTED_VALUE
     assert any(edge["target_key"] == person["key"] for edge in edges)
+
+
+async def test_stix_export_is_a_valid_bundle(world: World) -> None:
+    response = await export(world.clients["viewer"], world.case_id, "stix")
+
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "application/stix+json;version=2.1"
+    assert_download_headers(response)
+    assert_no_person_data(response.content)
+    bundle = validate_stix(response.content)
+    types = sorted(obj["type"] for obj in bundle["objects"])
+    assert types == [
+        "domain-name",
+        "extension-definition",
+        "identity",  # Nightloom
+        "identity",  # the organization
+        "nightloom-entity",  # the redacted email
+        "nightloom-entity",  # the redacted person
+        "relationship",
+        "relationship",
+        "relationship",
+        "report",
+        "url",
+    ]
+    report = next(obj for obj in bundle["objects"] if obj["type"] == "report")
+    assert report["name"] == "Example exposure review"
+    assert len(report["object_refs"]) == 8
 
 
 async def test_csv_export_zip(world: World) -> None:

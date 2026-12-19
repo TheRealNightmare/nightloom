@@ -21,6 +21,8 @@ from typing import Any
 from xml.sax.saxutils import escape, quoteattr
 
 from nightloom_api.export.redaction import REDACTED_VALUE, ExportEntity, ExportRelationship
+from nightloom_api.export.stix import MEDIA_TYPE as STIX_MEDIA_TYPE
+from nightloom_api.export.stix import stix_chunks
 from nightloom_api.graph.repository import Provenance
 
 CHUNK_SIZE = 64 * 1024
@@ -33,14 +35,21 @@ class ExportFormat(StrEnum):
     JSON = "json"
     GRAPHML = "graphml"
     CSV = "csv"
+    STIX = "stix"
 
 
 # File extension and media type of each format's download.
-EXTENSIONS = {ExportFormat.JSON: "json", ExportFormat.GRAPHML: "graphml", ExportFormat.CSV: "zip"}
+EXTENSIONS = {
+    ExportFormat.JSON: "json",
+    ExportFormat.GRAPHML: "graphml",
+    ExportFormat.CSV: "zip",
+    ExportFormat.STIX: "stix.json",
+}
 MEDIA_TYPES = {
     ExportFormat.JSON: "application/json",
     ExportFormat.GRAPHML: "application/graphml+xml; charset=utf-8",
     ExportFormat.CSV: "application/zip",
+    ExportFormat.STIX: STIX_MEDIA_TYPE,
 }
 
 
@@ -521,4 +530,5 @@ WRITERS = {
     ExportFormat.JSON: json_chunks,
     ExportFormat.GRAPHML: graphml_chunks,
     ExportFormat.CSV: csv_zip_chunks,
+    ExportFormat.STIX: stix_chunks,
 }

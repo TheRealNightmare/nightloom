@@ -567,15 +567,16 @@ A closed or archived case's graph is read-only (`409` for every write).
 
 ### Exports
 
-`GET /api/v1/cases/{id}/export?format=json|graphml|csv` (code in [`nightloom_api/export/`](../apps/api/src/nightloom_api/export/) and [`routers/export.py`](../apps/api/src/nightloom_api/routers/export.py)) downloads a case's whole graph. It is a plain `GET`, so the browser follows a normal link: the session cookie authenticates it and no CSRF token is needed (a `GET` changes nothing but the rate-limit counter and the audit log).
+`GET /api/v1/cases/{id}/export?format=json|graphml|csv|stix` (code in [`nightloom_api/export/`](../apps/api/src/nightloom_api/export/) and [`routers/export.py`](../apps/api/src/nightloom_api/routers/export.py)) downloads a case's whole graph. It is a plain `GET`, so the browser follows a normal link: the session cookie authenticates it and no CSRF token is needed (a `GET` changes nothing but the rate-limit counter and the audit log).
 
 | Format | Contents |
 | --- | --- |
 | `json` | `{"case": {id, title, legal_basis, exported_at, exported_by_label, nightloom_version, include_person_data}, "entities": [{key, type, value, sensitivity, redacted, properties, provenance}], "relationships": [{id, type, source_key, target_key, provenance}]}`; `provenance` is the full summary (first and last seen, observation count, sources, max confidence, Admiralty, evidence references, note). `exported_by_label` is the exporter's display name |
 | `graphml` | GraphML 1.0 (`application/graphml+xml`) with typed keys: graph `case_id`, `title`, `legal_basis`, `exported_at`, `nightloom_version`, `include_person_data` (boolean); nodes `label`, `type`, `value`, `key`, `sensitivity`, `first_seen`, `last_seen`, `confidence` (double), `sources` (joined with `; `), `admiralty`; edges `type` and the same provenance keys. Node IDs are `n0`, `n1`, … because an entity key is not a valid XML name token (URLs contain `/` and `?`); a relationship whose ends are not both in the file (the graph changed while it was written) is left out, so the file stays valid. Characters XML 1.0 cannot carry become U+FFFD |
 | `csv` | A ZIP (`application/zip`) with `entities.csv`, `relationships.csv` (UTF-8, RFC 4180, header row; lists joined with `; `, properties as a JSON object) and `README.txt` describing every column and the redaction. Cells starting with `=`, `+`, `-`, `@`, a tab or a carriage return get a leading `'`, so spreadsheets show them as text instead of running them (CSV injection) |
+| `stix` | A STIX 2.1 bundle (`application/stix+json;version=2.1`); see [STIX 2.1](#stix-21) |
 
-**Streaming.** All three are written as they are read, in chunks of about 64 KB, from one Neo4j read transaction (300-second limit) with the entities ordered by key and the relationships by source, type and target. The ZIP is written to an unseekable stream (sizes in data descriptors, ZIP64 for the CSV members). A Neo4j failure part-way is logged (exception type only) and ends the download early. The response has `Content-Disposition: attachment; filename="nightloom-<case-slug>-<UTC timestamp>.<json|graphml|zip>"` (the slug is the title in lower-case ASCII, other characters as `-`, at most 50 characters, `case` when nothing is left), `Cache-Control: no-store`, `Pragma: no-cache` and no length.
+**Streaming.** All four are written as they are read, in chunks of about 64 KB, from one Neo4j read transaction (300-second limit) with the entities ordered by key and the relationships by source, type and target. The ZIP is written to an unseekable stream (sizes in data descriptors, ZIP64 for the CSV members). A Neo4j failure part-way is logged (exception type only) and ends the download early. The response has `Content-Disposition: attachment; filename="nightloom-<case-slug>-<UTC timestamp>.<json|graphml|zip|stix.json>"` (the slug is the title in lower-case ASCII, other characters as `-`, at most 50 characters, `case` when nothing is left), `Cache-Control: no-store`, `Pragma: no-cache` and no length.
 
 **Redaction design.** Unless `include_person_data=true`, every entity whose sensitivity is `person` keeps its `type` and `sensitivity`, but its `value` becomes `[redacted]`, its properties, note and evidence references are dropped, and its key becomes `redacted:` plus the first 32 hex digits of HMAC-SHA256(secret, real key). The secret is 32 random bytes drawn for that one export, held in memory only and never logged or stored. So, within one file, the same entity always gets the same pseudonymous key and every relationship touching it still connects; across files the pseudonyms differ, so two exports cannot be joined on them, and without the secret a key cannot be checked against a guessed value (a plain hash of an email address could be). Relationships touching a redacted entity lose their note and evidence references, which can name the person. Redacted entities, and the relationships touching them, are collected and sorted by their pseudonymous key after the rest has been streamed: in key order they would sit in the alphabetical order of their real keys. An entity of unknown sensitivity is treated as personal. With `include_person_data=true` nothing is redacted; that needs the case **owner** role (`403` and `authz.denied` with `required: export_person_data` otherwise) and a `reason` query parameter of 10–500 characters after trimming (`422` otherwise), which goes into the `case.export` event.
 
@@ -587,6 +588,29 @@ A closed or archived case's graph is read-only (`409` for every write).
 | --- | --- | --- |
 | `GET /export` | member; owners for `include_person_data=true` | `format` (required), `include_person_data`, `reason`; streamed download; `403`, `413`, `422`, `429`, `503` |
 | `GET /export/check` | member | the same checks, no download |
+
+### STIX 2.1
+
+The `stix` export ([`export/stix.py`](../apps/api/src/nightloom_api/export/stix.py)) writes the case as one STIX 2.1 bundle for threat-intelligence platforms (OpenCTI, MISP and others). Like the other formats it is streamed and only ever sees redacted records.
+
+| Nightloom | STIX object |
+| --- | --- |
+| `domain`, `url`, `email` | `domain-name`, `url`, `email-addr` (`value` is the canonical value) |
+| `ip_address`, `netblock` | `ipv4-addr` or `ipv6-addr` (a netblock's `value` is its CIDR) |
+| `asn` | `autonomous-system` (`number`, `name` when known) |
+| `certificate` | `x509-certificate` (`hashes.SHA-256`, `serial_number`, `subject`, `issuer`, `validity_not_before`/`after`, `is_self_signed`) |
+| `technology` | `software` (`name`, `version`) |
+| `username` | `user-account` (`account_login`, `account_type` = platform in lower case) |
+| `social_profile` | `user-account` (`user_id` = profile URL, `account_type`, `display_name`) |
+| `organization`, `person` | `identity` (`identity_class` `organization` or `individual`) |
+| `location` | `location` (`name`, `country`, `latitude`/`longitude`), when it has a country or a position |
+| everything else, and every redacted entity | `nightloom-entity` (`entity_type`, `value`, `redacted`) |
+
+- **Nightloom's extension.** The bundle starts with a Nightloom `identity` (`identity_class: system`, the `created_by_ref` of everything Nightloom writes) and an `extension-definition` (`new-sco` and `property-extension`). `nightloom-entity` is the new SCO, for entity types STIX has no object for (service, phone, crypto wallet, document, image, breach, favicon, repository, secret exposure) and for redacted entities: a STIX object with the value `[redacted]` would claim something false. On every other object the extension (`extension_type: property-extension`) carries what STIX has no property for: the Nightloom `key` and `entity_type`, `first_seen`, `last_seen`, `observation_count`, `sources`, `confidence` (0–1), `admiralty`, `note` and the entity's `properties`; a `nightloom-entity` holds the same fields at its top level.
+- **Relationships** become `relationship` objects: `relationship_type` is the Nightloom type in lower case with hyphens (`RESOLVES_TO` → `resolves-to`), `start_time` is the first sighting, `stop_time` the last (when later), `confidence` 0–100, and the extension keeps the original `type` and the provenance. One whose ends are not both in the bundle is left out.
+- **The report.** A `report` named after the case (`report_types: threat-report`, `published` = the export time) lists every object, and its description says who exported it, the legal basis and whether person data is included.
+- **Deterministic IDs**, so exporting a case again gives the same IDs and other tools merge instead of duplicating: SCOs follow STIX 2.1's rule (UUIDv5 in the STIX namespace over the ID-contributing properties); identities, locations, relationships, reports and `nightloom-entity` objects are UUIDv5s of the Nightloom key (or relationship ID) in Nightloom's own namespace. A redacted entity's pseudonymous key differs in every export, and so does its ID. Timestamps are RFC 3339 in UTC to the millisecond.
+- **Checked against the OASIS validator.** The tests validate every export with `stix2-validator` (a dev dependency), failing on any error and on any best-practice warning except three deliberate ones: deterministic UUIDv5 IDs for SDOs and SROs where STIX suggests random ones (103, as OpenCTI also does), Nightloom's relationship types outside STIX's suggested list (202), and platform names as `account_type` (244); both vocabularies are open.
 
 ### Schema endpoint
 
