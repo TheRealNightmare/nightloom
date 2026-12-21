@@ -514,7 +514,7 @@ export function EvidenceTab() {
         {canEdit && <UploadForm caseId={caseId} entity={entity} onUploaded={refresh} />}
         {loadError !== null && <LoadError message={loadError} onRetry={refresh} />}
         {rows === null && loadError === null && <Loading label="Loading the evidence…" />}
-        {rows !== null && rows.length === 0 && <p className="section__hint">{EVIDENCE_NONE}</p>}
+        {rows?.length === 0 && <p className="section__hint">{EVIDENCE_NONE}</p>}
         {rows !== null && rows.length > 0 && (
           <ul className="evidence-list" aria-label="Evidence">
             {rows.map((item) => (

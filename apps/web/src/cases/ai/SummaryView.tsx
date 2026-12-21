@@ -107,7 +107,7 @@ export function SummaryView({ caseId, canRequest, localOnly, providers }: Summar
   const shownText = shown?.text ?? null;
   const pending = latest !== null && isPending(latest);
   // A failure newer than the summary shown.
-  const failed = latest !== null && latest.status === "failed" ? latest : null;
+  const failed = latest?.status === "failed" ? latest : null;
 
   const ask = () => {
     if (provider === null) return;
