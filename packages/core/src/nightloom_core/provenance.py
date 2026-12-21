@@ -13,9 +13,13 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstrai
 
 Reliability = Literal["A", "B", "C", "D", "E", "F"]
 
-# "manual" (typed in by an analyst) or "shuttle:<name>@<version>".
-SOURCE_PATTERN = r"^(manual|shuttle:[a-z0-9][a-z0-9_.-]{0,63}@[0-9A-Za-z][0-9A-Za-z.+-]{0,31})$"
+# "manual" (typed in by an analyst), "import:stix" (added from a STIX bundle an
+# analyst imported and reviewed) or "shuttle:<name>@<version>".
+SOURCE_PATTERN = (
+    r"^(manual|import:stix|shuttle:[a-z0-9][a-z0-9_.-]{0,63}@[0-9A-Za-z][0-9A-Za-z.+-]{0,31})$"
+)
 MANUAL_SOURCE = "manual"
+STIX_IMPORT_SOURCE = "import:stix"
 NOTE_MAX_LENGTH = 500
 EVIDENCE_REF_MAX_LENGTH = 512
 
@@ -101,6 +105,7 @@ __all__ = [
     "MANUAL_SOURCE",
     "NOTE_MAX_LENGTH",
     "RELIABILITY_SCALE",
+    "STIX_IMPORT_SOURCE",
     "Observation",
     "Reliability",
     "manual_observation",

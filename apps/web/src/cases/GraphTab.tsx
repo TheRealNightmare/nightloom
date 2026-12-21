@@ -60,6 +60,9 @@ const GraphView = lazy(() => import("../graph/GraphView"));
 const ExtractDialog = lazy(() =>
   import("./graph/ExtractDialog").then((module) => ({ default: module.ExtractDialog })),
 );
+const ImportDialog = lazy(() =>
+  import("./graph/ImportDialog").then((module) => ({ default: module.ImportDialog })),
+);
 const AiPanel = lazy(() => import("./ai/AiPanel").then((module) => ({ default: module.AiPanel })));
 
 /** How long a finished job's results stay highlighted in the graph. */
@@ -73,6 +76,7 @@ type Load =
 type Dialog =
   | { kind: "add_entity" }
   | { kind: "extract" }
+  | { kind: "import_stix" }
   | { kind: "add_relationship" }
   | { kind: "delete"; entity: EntityNode }
   | { kind: "export" }
@@ -489,6 +493,18 @@ export function GraphTab() {
         <button
           type="button"
           className="button"
+          onClick={() => {
+            setNotice(null);
+            setDialog({ kind: "import_stix" });
+          }}
+        >
+          Import STIX bundle
+        </button>
+      )}
+      {canEdit && (
+        <button
+          type="button"
+          className="button"
           disabled={data.nodes.length < 2}
           title={data.nodes.length < 2 ? "Add at least two entities first." : undefined}
           onClick={() => {
@@ -668,6 +684,37 @@ export function GraphTab() {
               setNotice(message);
               const first = entities[0];
               if (first !== undefined) setFocus({ id: first.key });
+            }}
+          />
+        </Suspense>
+      )}
+      {openDialog?.kind === "import_stix" && (
+        <Suspense fallback={null}>
+          <ImportDialog
+            caseId={caseId}
+            onCancel={closeDialog}
+            knownKeys={new Set(data.nodes.map((node) => node.id))}
+            onImported={(_imported, message, chosen) => {
+              setDialog(null);
+              setNotice(message);
+              getCaseGraph(caseId, { limit: DEFAULT_GRAPH_LIMIT }).then(
+                (graph) => {
+                  setLoad((previous) =>
+                    previous.kind === "ready"
+                      ? {
+                          ...previous,
+                          data: toInvestigationGraph(graph),
+                          truncated: graph.truncated,
+                        }
+                      : previous,
+                  );
+                  setRevision((n) => n + 1);
+                  setPulse(new Set(graph.nodes.map((n) => n.key).filter((k) => chosen.has(k))));
+                },
+                () => {
+                  setNotice(`${message} The graph could not be reloaded. Reload the page.`);
+                },
+              );
             }}
           />
         </Suspense>

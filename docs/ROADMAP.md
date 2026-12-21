@@ -139,7 +139,7 @@ Complete (0.6.0).
 - [ ] Patterns (playbooks)
 - [ ] Import/export: STIX 2.1, GraphML, MISP, PDF (GraphML export since 0.1)
   - [x] STIX 2.1 export: standard STIX objects where they exist, a Nightloom extension for the rest and for provenance, deterministic IDs
-  - [ ] STIX 2.1 import, reviewed before anything is added
+  - [x] STIX 2.1 import, reviewed before anything is added
   - [ ] MISP event export
   - [ ] PDF case report
 - [ ] Integrations

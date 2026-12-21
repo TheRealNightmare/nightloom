@@ -31,6 +31,7 @@ from test_export_unit import (
 
 SECRET = b"k" * 32
 FINGERPRINT = "ab" * 32
+WALLET = "0x" + "a" * 40
 EVERY_TYPE = [
     DOMAIN,
     URL,
@@ -68,7 +69,7 @@ EVERY_TYPE = [
     ),
     entity(EntityType.LOCATION, "location:dhaka", "Dhaka", Sensitivity.PERSON, country="BD"),
     entity(EntityType.LOCATION, "location:somewhere", "Somewhere", Sensitivity.PERSON),
-    entity(EntityType.CRYPTO_WALLET, "crypto_wallet:bc1qexample", "bc1qexample"),
+    entity(EntityType.CRYPTO_WALLET, f"crypto_wallet:eth:{WALLET}", WALLET),
     entity(EntityType.DOCUMENT, "document:report", "report"),
     entity(EntityType.IMAGE, "image:" + "cd" * 32, "cd" * 32, Sensitivity.PERSON),
     entity(EntityType.BREACH, "breach:exampleshop", "ExampleShop", title="ExampleShop"),
@@ -152,7 +153,7 @@ async def test_every_entity_type_exports_as_valid_stix() -> None:
         "social_profile:https://github.com/alice": "user-account",
         "location:dhaka": "location",
         "location:somewhere": "nightloom-entity",
-        "crypto_wallet:bc1qexample": "nightloom-entity",
+        f"crypto_wallet:eth:{WALLET}": "nightloom-entity",
         "document:report": "nightloom-entity",
         "image:" + "cd" * 32: "nightloom-entity",
         "breach:exampleshop": "nightloom-entity",
@@ -178,8 +179,8 @@ async def test_every_entity_type_exports_as_valid_stix() -> None:
         "https://github.com/alice"
     )
     assert objects["location:dhaka"]["country"] == "BD"
-    wallet = objects["crypto_wallet:bc1qexample"]
-    assert wallet["entity_type"] == "crypto_wallet" and wallet["value"] == "bc1qexample"
+    wallet = objects[f"crypto_wallet:eth:{WALLET}"]
+    assert wallet["entity_type"] == "crypto_wallet" and wallet["value"] == WALLET
     assert wallet["redacted"] is False
     assert wallet["extensions"] == {stix.EXTENSION_ID: {"extension_type": "new-sco"}}
 

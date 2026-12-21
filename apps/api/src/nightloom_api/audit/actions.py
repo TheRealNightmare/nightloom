@@ -31,6 +31,7 @@ class AuditAction(StrEnum):
     CASE_GRAPH_DELETE = "case.graph_delete"
     # Exporting a case's graph (JSON, GraphML or CSV); never the exported values.
     CASE_EXPORT = "case.export"
+    CASE_IMPORT = "case.import"
     ENTITY_CREATE = "entity.create"
     ENTITY_DELETE = "entity.delete"
     RELATIONSHIP_CREATE = "relationship.create"
