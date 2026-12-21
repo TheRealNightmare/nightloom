@@ -25,7 +25,7 @@ export function EntityPicker({ label, nodes, value, onChange, error }: EntityPic
   const optionId = (index: number) => `${id}-option-${index}`;
 
   const results = useMemo(() => {
-    if (chosen !== null && query === chosen.label) return [];
+    if (chosen?.label === query) return [];
     return query.trim() === ""
       ? nodes.slice(0, MAX_OPTIONS)
       : searchNodes(nodes, query, new Set(), MAX_OPTIONS);

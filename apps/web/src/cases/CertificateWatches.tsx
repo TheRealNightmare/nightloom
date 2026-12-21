@@ -192,9 +192,7 @@ export function CertificateWatches({ value }: { value: Case }) {
           }}
         />
       )}
-      {items !== null && items.length === 0 && (
-        <p className="table__muted">No domains are watched in this case.</p>
-      )}
+      {items?.length === 0 && <p className="table__muted">No domains are watched in this case.</p>}
       {items !== null && items.length > 0 && (
         <ul className="verification__list" aria-label="Watched domains">
           {items.map((item) => {

@@ -357,7 +357,7 @@ export function SavedViews({
       ?.focus();
   }, [more]);
 
-  const empty = views !== null && views.length === 0;
+  const empty = views?.length === 0;
 
   return (
     <div className="view-menu saved-views">
