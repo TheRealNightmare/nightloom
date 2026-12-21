@@ -5,6 +5,10 @@ export const FORMAT_LABELS: Readonly<Record<ExportFormat, { label: string; hint:
   json: { label: "JSON", hint: "Everything with full provenance, for scripts and other tools." },
   graphml: { label: "GraphML", hint: "For graph tools such as Gephi, yEd or Cytoscape." },
   csv: { label: "CSV (ZIP)", hint: "entities.csv and relationships.csv, for spreadsheets." },
+  pdf: {
+    label: "PDF report",
+    hint: "A readable report for people who don't use Nightloom: key findings first, then a picture of the graph, evidence and an appendix.",
+  },
   stix: {
     label: "STIX 2.1",
     hint: "A STIX bundle for threat-intelligence platforms such as OpenCTI or MISP.",

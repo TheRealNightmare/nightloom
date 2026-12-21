@@ -1,5 +1,6 @@
 """Case exports against PostgreSQL, Valkey and Neo4j."""
 
+import io
 import json
 import re
 import uuid
@@ -12,6 +13,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient, Response
 from neo4j.exceptions import DriverError
 from pydantic import SecretStr
+from pypdf import PdfReader
 from redis.asyncio import Redis
 from sqlalchemy import select, text
 
@@ -51,7 +53,7 @@ REASON = "Handing the findings to the owner's security team."
 PERSON_VALUES = ("alice@example.net", "Alice Example", "alice example")
 FILENAME = re.compile(
     r'^attachment; filename="nightloom-example-exposure-review-\d{8}T\d{6}Z'
-    r'\.(json|graphml|zip|stix\.json)"$'
+    r'\.(json|graphml|zip|stix\.json|pdf)"$'
 )
 
 
@@ -255,6 +257,24 @@ async def test_graphml_export_is_valid(world: World) -> None:
     assert any(edge["target_key"] == person["key"] for edge in edges)
 
 
+async def test_pdf_report_is_redacted_like_every_export(world: World) -> None:
+    response = await export(world.clients["viewer"], world.case_id, "pdf")
+
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.headers["content-disposition"].endswith('.pdf"')
+    assert_download_headers(response)
+    assert response.content.startswith(b"%PDF-")
+    reader = PdfReader(io.BytesIO(response.content))
+    text = "\n".join(page.extract_text() for page in reader.pages)
+    assert "Example exposure review" in text
+    assert "Key findings" in text and "Appendix A" in text
+    assert "example.org" in text
+    assert "[redacted]" in text
+    for value in PERSON_VALUES:
+        assert value not in text
+
+
 async def test_stix_export_is_a_valid_bundle(world: World) -> None:
     response = await export(world.clients["viewer"], world.case_id, "stix")
 
@@ -384,7 +404,7 @@ async def test_outsiders_get_404(world: World, make_user: UserFactory, new_clien
 
 
 async def test_unknown_format_is_refused(world: World) -> None:
-    assert (await export(world.clients["owner"], world.case_id, "pdf")).status_code == 422
+    assert (await export(world.clients["owner"], world.case_id, "docx")).status_code == 422
     response = await world.clients["owner"].get(case_url(world.case_id, "/export"))
     assert response.status_code == 422
 

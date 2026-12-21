@@ -141,7 +141,7 @@ Complete (0.6.0).
   - [x] STIX 2.1 export: standard STIX objects where they exist, a Nightloom extension for the rest and for provenance, deterministic IDs
   - [x] STIX 2.1 import, reviewed before anything is added
   - [ ] MISP event export
-  - [ ] PDF case report
+  - [x] PDF case report
 - [ ] Integrations
 
 ## M8 — Community

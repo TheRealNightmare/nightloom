@@ -739,7 +739,11 @@ export function GraphTab() {
           onClose={closeDialog}
           onStarted={(format) => {
             setDialog(null);
-            setNotice(`Your ${FORMAT_LABELS[format].label} export is downloading.`);
+            setNotice(
+              format === "pdf"
+                ? "Your PDF report is downloading."
+                : `Your ${FORMAT_LABELS[format].label} export is downloading.`,
+            );
           }}
         />
       )}
