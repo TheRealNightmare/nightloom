@@ -13,6 +13,7 @@ import uuid
 import zipfile
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -569,3 +570,78 @@ async def test_only_owners_download_bundles(
     )
     assert removed.status_code == 200
     assert (await world.owner.get(f"{url}/check")).status_code == 409
+
+
+# --- what a PDF report loads -----------------------------------------------------------
+
+
+async def test_a_report_shows_evidence_without_names_unless_person_data_is_in(
+    world: World, infra: Infra
+) -> None:
+    from nightloom_api.ai.models import AiSummary
+    from nightloom_api.report.context import load_context
+
+    await upload(world.owner, world, description="Sent by Alice Example")
+    await upload(world.owner, world, PNG, "alice-desk.png")
+    async with infra.sessionmaker() as db:
+        db.add_all(
+            [
+                AiSummary(
+                    case_id=world.case_id,
+                    preset="local",
+                    model="old",
+                    status="done",
+                    body="## Overview\nOlder.",
+                    finished_at=datetime(2026, 12, 1, tzinfo=UTC),
+                ),
+                AiSummary(
+                    case_id=world.case_id,
+                    preset="local",
+                    model="qwen3:8b",
+                    local=True,
+                    status="done",
+                    body="## Overview\nNewest.",
+                    finished_at=datetime(2026, 12, 20, tzinfo=UTC),
+                ),
+                AiSummary(case_id=world.case_id, preset="local", model="x", status="failed"),
+            ]
+        )
+        await db.commit()
+
+    async with infra.sessionmaker() as db:
+        redacted = await load_context(
+            db, world.case_id, "Check the phishing kit.", include_person_data=False
+        )
+        included = await load_context(
+            db, world.case_id, "Check the phishing kit.", include_person_data=True
+        )
+    assert redacted.purpose == "Check the phishing kit."
+    assert [(row.name, row.description, row.sha256) for row in redacted.evidence] == [
+        (None, None, PDF_SHA),
+        (None, None, hashlib.sha256(PNG).hexdigest()),
+    ]
+    assert [(row.name, row.description) for row in included.evidence] == [
+        ("report.pdf", "Sent by Alice Example"),
+        ("alice-desk.png", None),
+    ]
+    assert redacted.evidence_total == 2
+    assert redacted.custody is not None and redacted.custody.ok and redacted.custody.events == 2
+    assert redacted.summary is not None
+    assert (redacted.summary.body, redacted.summary.model, redacted.summary.local) == (
+        "## Overview\nNewest.",
+        "qwen3:8b",
+        True,
+    )
+
+
+async def test_a_report_of_a_case_without_evidence(world: World, infra: Infra) -> None:
+    from nightloom_api.report.context import load_context
+
+    async with infra.sessionmaker() as db:
+        context = await load_context(db, world.case_id, "", include_person_data=False)
+    assert (context.evidence, context.evidence_total, context.custody, context.summary) == (
+        [],
+        0,
+        None,
+        None,
+    )

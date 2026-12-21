@@ -13,6 +13,7 @@ dependencies = [
     "celery[redis]>=5.7.0",
     "cryptography>=46",
     "fastapi>=0.120",
+    "fpdf2>=2.9.0",
     "httpx>=0.28.1",
     "neo4j>=6.4.1",
     "nightloom-core",
@@ -22,6 +23,7 @@ dependencies = [
     "pydantic-settings>=2.11",
     "redis>=8.1.0",
     "sqlalchemy[asyncio]>=2,<3",
+    "uharfbuzz>=0.57.0",
     "uvicorn[standard]>=0.38",
 ]
 

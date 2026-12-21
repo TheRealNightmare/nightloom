@@ -294,6 +294,22 @@ describe("export", () => {
     );
   });
 
+  it("exports a PDF report", async () => {
+    const start = vi.spyOn(downloader, "start").mockImplementation(() => undefined);
+    api.on("GET", checkPath("format=pdf"), () => json(COUNTS));
+    const { user, dialog } = await openExport("viewer");
+
+    const pdf = dialog.getByRole("radio", { name: /PDF report/ });
+    expect(pdf).toHaveAccessibleName(/people who don't use Nightloom/);
+    await user.click(pdf);
+    await user.click(dialog.getByRole("button", { name: "Download" }));
+
+    await waitFor(() => {
+      expect(start).toHaveBeenCalledWith(`/api/v1${path}/export?format=pdf`);
+    });
+    expect(screen.getByText("Your PDF report is downloading.")).toBeVisible();
+  });
+
   it("exports a STIX 2.1 bundle", async () => {
     const start = vi.spyOn(downloader, "start").mockImplementation(() => undefined);
     api.on("GET", checkPath("format=stix"), () => json(COUNTS));

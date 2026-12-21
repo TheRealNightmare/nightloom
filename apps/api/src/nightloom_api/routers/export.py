@@ -13,6 +13,7 @@ without exporting anything; the web UI calls it before following the link.
 """
 
 import logging
+from dataclasses import replace
 from typing import Annotated, NoReturn
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -36,6 +37,7 @@ from nightloom_api.graph.repository import GraphCounts, GraphRepository
 from nightloom_api.infra.cache import get_cache
 from nightloom_api.infra.db import get_session, get_sessionmaker
 from nightloom_api.infra.graph import get_graph_repository
+from nightloom_api.report.context import load_context
 
 logger = logging.getLogger(__name__)
 
@@ -271,6 +273,13 @@ async def export_case(
         nightloom_version=__version__,
         include_person_data=include_person_data,
     )
+    if export_format is ExportFormat.PDF:
+        header = replace(
+            header,
+            report=await load_context(
+                db, case.id, case.purpose, include_person_data=include_person_data
+            ),
+        )
     redactor = Redactor(include_person_data=include_person_data)
     if not include_person_data:
         details["redacted_entities"] = counts.person_entities

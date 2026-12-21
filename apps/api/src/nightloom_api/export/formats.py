@@ -17,12 +17,16 @@ from collections.abc import AsyncIterable, AsyncIterator
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from xml.sax.saxutils import escape, quoteattr
 
 from nightloom_api.export.redaction import REDACTED_VALUE, ExportEntity, ExportRelationship
 from nightloom_api.export.stix import MEDIA_TYPE as STIX_MEDIA_TYPE
 from nightloom_api.export.stix import stix_chunks
+from nightloom_api.report.pdf import pdf_chunks
+
+if TYPE_CHECKING:
+    from nightloom_api.report.context import ReportContext
 from nightloom_api.graph.repository import Provenance
 
 CHUNK_SIZE = 64 * 1024
@@ -36,6 +40,7 @@ class ExportFormat(StrEnum):
     GRAPHML = "graphml"
     CSV = "csv"
     STIX = "stix"
+    PDF = "pdf"
 
 
 # File extension and media type of each format's download.
@@ -44,12 +49,14 @@ EXTENSIONS = {
     ExportFormat.GRAPHML: "graphml",
     ExportFormat.CSV: "zip",
     ExportFormat.STIX: "stix.json",
+    ExportFormat.PDF: "pdf",
 }
 MEDIA_TYPES = {
     ExportFormat.JSON: "application/json",
     ExportFormat.GRAPHML: "application/graphml+xml; charset=utf-8",
     ExportFormat.CSV: "application/zip",
     ExportFormat.STIX: STIX_MEDIA_TYPE,
+    ExportFormat.PDF: "application/pdf",
 }
 
 
@@ -62,6 +69,8 @@ class ExportHeader:
     exported_by_label: str
     nightloom_version: str
     include_person_data: bool
+    # Only for the PDF report: purpose, evidence, custody and the AI summary.
+    report: "ReportContext | None" = None
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -531,4 +540,5 @@ WRITERS = {
     ExportFormat.GRAPHML: graphml_chunks,
     ExportFormat.CSV: csv_zip_chunks,
     ExportFormat.STIX: stix_chunks,
+    ExportFormat.PDF: pdf_chunks,
 }
