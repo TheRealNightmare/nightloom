@@ -8,7 +8,7 @@
  */
 import { API_BASE, apiRequest, UnexpectedResponseError, type ApiRequestOptions } from "./client";
 
-export const EXPORT_FORMATS = ["json", "graphml", "csv", "stix", "pdf"] as const;
+export const EXPORT_FORMATS = ["json", "graphml", "csv", "stix", "misp", "pdf"] as const;
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 
 /** The API's minimum reason length for exporting person-related data. */
