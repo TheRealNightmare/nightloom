@@ -80,11 +80,14 @@ from nightloom_api.jobs.queue import (
     AI_SUMMARY_TASK_NAME,
     AI_TEST_TASK_NAME,
     CHECK_TASK_NAME,
+    MISP_PUSH_TASK_NAME,
+    MISP_TEST_TASK_NAME,
     TASK_NAME,
     CeleryJobQueue,
     create_celery,
 )
 from nightloom_api.logging import configure_logging
+from nightloom_api.misp import service as misp
 from nightloom_api.monitoring import service as monitoring
 from nightloom_api.ownership import service as ownership
 from nightloom_api.scans import schedules
@@ -376,6 +379,54 @@ def summarize_case_task(summary_id: str) -> str | None:
     except SoftTimeLimitExceeded:
         logger.error("AI summary %s hit the worker's soft time limit.", parsed)
         return run_bounded(_summarize_case(settings, parsed, abandoned=True))
+
+
+async def _push_misp(settings: Settings, push_id: uuid.UUID, *, abandoned: bool) -> str | None:
+    engine = db_infra.create_engine(settings)
+    driver = graph_infra.create_driver(settings)
+    sessionmaker = db_infra.create_sessionmaker(engine)
+    try:
+        if abandoned:
+            return await misp.fail_unfinished_push(sessionmaker, push_id, "timeout")
+        return await misp.run_push(sessionmaker, GraphRepository(driver), settings, push_id)
+    finally:
+        await bounded(driver.close(), CLOSE_SECONDS, "Closing the Neo4j driver")
+        await bounded(engine.dispose(), CLOSE_SECONDS, "Closing the database engine")
+
+
+@app.task(name=MISP_PUSH_TASK_NAME, acks_late=True)
+def push_misp_task(push_id: str) -> str | None:
+    """Push one case to a MISP server. The argument is the push's ID."""
+    try:
+        parsed = uuid.UUID(push_id)
+    except (TypeError, ValueError):
+        logger.error("Ignoring a MISP push with an invalid ID.")
+        return None
+    settings = get_settings()
+    try:
+        return run_bounded(_push_misp(settings, parsed, abandoned=False), catch_soft_limit=True)
+    except SoftTimeLimitExceeded:
+        logger.error("MISP push %s hit the worker's soft time limit.", parsed)
+        return run_bounded(_push_misp(settings, parsed, abandoned=True))
+
+
+async def _test_misp(settings: Settings, server_id: uuid.UUID) -> str | None:
+    engine = db_infra.create_engine(settings)
+    try:
+        return await misp.run_test(db_infra.create_sessionmaker(engine), settings, server_id)
+    finally:
+        await bounded(engine.dispose(), CLOSE_SECONDS, "Closing the database engine")
+
+
+@app.task(name=MISP_TEST_TASK_NAME, acks_late=True)
+def test_misp_server_task(server_id: str) -> str | None:
+    """Test one MISP server's connection. The argument is its ID."""
+    try:
+        parsed = uuid.UUID(server_id)
+    except (TypeError, ValueError):
+        logger.error("Ignoring a MISP server test with an invalid ID.")
+        return None
+    return run_bounded(_test_misp(get_settings(), parsed))
 
 
 async def _agent_reply(settings: Settings, message_id: uuid.UUID, *, abandoned: bool) -> str | None:

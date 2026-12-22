@@ -91,6 +91,13 @@ export const routes: RouteObject[] = [
             hydrateFallbackElement: <Splash />,
           },
           {
+            path: "misp",
+            lazy: async () => ({
+              Component: (await import("../admin/MispPage")).MispPage,
+            }),
+            hydrateFallbackElement: <Splash />,
+          },
+          {
             path: "result-cache",
             // Rarely opened: loaded on demand, outside the main bundle.
             lazy: async () => ({

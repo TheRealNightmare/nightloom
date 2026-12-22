@@ -321,6 +321,35 @@ async def test_misp_export_is_a_valid_event(world: World) -> None:
     assert "3 relationships, by type:" in event["EventReport"][0]["content"]
 
 
+async def test_a_misp_push_sends_the_misp_export(world: World, infra: Infra) -> None:
+    """The worker pushes the export's event; redacted values stay the same between pushes."""
+    from nightloom_api.cases.models import Case
+    from nightloom_api.misp import service as misp
+
+    async with infra.sessionmaker() as db:
+        case = await db.get(Case, uuid.UUID(world.case_id))
+    assert case is not None
+
+    async def build() -> dict[str, Any]:
+        body = await misp.build_event(
+            GraphRepository(infra.graph),
+            case,
+            exported_by="Owner",
+            include_person_data=False,
+            pseudonyms=b"k" * 32,
+        )
+        assert_no_person_data(body)
+        return validate_misp(body)
+
+    first, second = await build(), await build()
+    from nightloom_api.export.misp import misp_uuid
+
+    assert first["uuid"] == second["uuid"] == misp_uuid(f"event:{world.case_id}")
+    values = sorted(item["value"] for item in first["Attribute"])
+    assert values == sorted(item["value"] for item in second["Attribute"])
+    assert sum(value.startswith("redacted:") for value in values) == 2
+
+
 async def test_csv_export_zip(world: World) -> None:
     response = await export(world.clients["viewer"], world.case_id, "csv")
 

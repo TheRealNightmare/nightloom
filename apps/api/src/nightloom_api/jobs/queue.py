@@ -47,6 +47,14 @@ AI_AGENT_HARD_LIMIT_SECONDS = 300
 AI_EXTRACTION_TASK_NAME = "nightloom.extract_entities"
 AI_EXTRACTION_SOFT_LIMIT_SECONDS = 240
 AI_EXTRACTION_HARD_LIMIT_SECONDS = 300
+# Pushing a case to a MISP server (builds the event, then one or two requests),
+# and testing a MISP server's connection.
+MISP_PUSH_TASK_NAME = "nightloom.push_misp"
+MISP_PUSH_SOFT_LIMIT_SECONDS = 540
+MISP_PUSH_HARD_LIMIT_SECONDS = 600
+MISP_TEST_TASK_NAME = "nightloom.test_misp_server"
+MISP_TEST_SOFT_LIMIT_SECONDS = 60
+MISP_TEST_HARD_LIMIT_SECONDS = 90
 QUEUE_NAME = "shuttles"
 # The broker re-delivers a task not acknowledged within this time. It must be
 # longer than any task can run, or a long job would run twice.
@@ -104,6 +112,12 @@ class JobQueue(Protocol):
 
     async def enqueue_ai_extraction(self, extraction_id: uuid.UUID) -> None:
         """Ask the worker to find names in pasted text with the member's AI provider."""
+
+    async def enqueue_misp_push(self, push_id: uuid.UUID) -> None:
+        """Ask the worker to push a case to a MISP server."""
+
+    async def enqueue_misp_test(self, server_id: uuid.UUID) -> None:
+        """Ask the worker to test a MISP server's connection."""
 
     def close(self) -> None:
         """Release connections."""
@@ -194,6 +208,32 @@ class CeleryJobQueue:
             retry_policy={"max_retries": 2, "interval_start": 0.2, "interval_step": 0.5},
         )
         await anyio.to_thread.run_sync(send)
+
+    async def _send(self, name: str, item_id: uuid.UUID, soft: int, hard: int) -> None:
+        send = partial(
+            self._app.send_task,
+            name,
+            args=[str(item_id)],
+            queue=QUEUE_NAME,
+            soft_time_limit=soft,
+            time_limit=hard,
+            retry=True,
+            retry_policy={"max_retries": 2, "interval_start": 0.2, "interval_step": 0.5},
+        )
+        await anyio.to_thread.run_sync(send)
+
+    async def enqueue_misp_push(self, push_id: uuid.UUID) -> None:
+        await self._send(
+            MISP_PUSH_TASK_NAME, push_id, MISP_PUSH_SOFT_LIMIT_SECONDS, MISP_PUSH_HARD_LIMIT_SECONDS
+        )
+
+    async def enqueue_misp_test(self, server_id: uuid.UUID) -> None:
+        await self._send(
+            MISP_TEST_TASK_NAME,
+            server_id,
+            MISP_TEST_SOFT_LIMIT_SECONDS,
+            MISP_TEST_HARD_LIMIT_SECONDS,
+        )
 
     def close(self) -> None:
         self._app.close()

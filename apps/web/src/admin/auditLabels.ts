@@ -30,6 +30,7 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "case.member_remove": "Member removed",
   "case.graph_delete": "Case graph deleted",
   "case.export": "Graph exported",
+  "case.push": "Case pushed to MISP",
   "case.import": "STIX bundle imported",
   "entity.create": "Entity added",
   "entity.delete": "Entity deleted",
@@ -50,6 +51,9 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "webhook.create": "Webhook added",
   "webhook.update": "Webhook changed",
   "webhook.delete": "Webhook deleted",
+  "misp_server.create": "MISP server connected",
+  "misp_server.update": "MISP server changed",
+  "misp_server.delete": "MISP server removed",
   "scan_run.create": "Profile run started",
   "scan_run.cancel": "Profile run cancelled",
   "scan_schedule.create": "Profile run scheduled",
@@ -189,6 +193,10 @@ export function describeAuditEvent(event: AuditEvent, users: readonly User[] = [
       return failed
         ? `tried to export the graph${reasonSuffix({ reason: details["error"] })}`
         : `exported the graph as ${text(details["format"])?.toUpperCase() ?? "a file"}`;
+    case "case.push":
+      return `pushed the case to ${text(details["server"]) ?? "a MISP server"}${
+        details["include_person_data"] === true ? " with person-related data" : ""
+      }`;
     case "case.import": {
       const entities = typeof details["entities"] === "number" ? details["entities"] : 0;
       const relationships =
@@ -236,6 +244,12 @@ export function describeAuditEvent(event: AuditEvent, users: readonly User[] = [
       return `changed the webhook to ${text(details["host"]) ?? "a URL"}`;
     case "webhook.delete":
       return `deleted the webhook to ${text(details["host"]) ?? "a URL"}`;
+    case "misp_server.create":
+      return `connected the MISP server ${text(details["name"]) ?? ""}`.trimEnd();
+    case "misp_server.update":
+      return `changed the MISP server ${text(details["name"]) ?? ""}`.trimEnd();
+    case "misp_server.delete":
+      return `removed the MISP server ${text(details["name"]) ?? ""}`.trimEnd();
     case "scan_run.create":
     case "scan_run.cancel":
     case "scan_schedule.create":

@@ -41,6 +41,24 @@ def decrypt_key(
     return plain.decode()
 
 
+def _misp_associated(server_id: uuid.UUID) -> bytes:
+    return f"nightloom-misp-key:v1:{server_id}".encode()
+
+
+def encrypt_misp_key(secret: bytes, server_id: uuid.UUID, key: str) -> tuple[bytes, bytes]:
+    """(nonce, ciphertext) of a MISP server's API key, bound to that server."""
+    nonce = os.urandom(NONCE_BYTES)
+    return nonce, AESGCM(secret).encrypt(nonce, key.encode(), _misp_associated(server_id))
+
+
+def decrypt_misp_key(secret: bytes, server_id: uuid.UUID, nonce: bytes, ciphertext: bytes) -> str:
+    try:
+        plain = AESGCM(secret).decrypt(nonce, ciphertext, _misp_associated(server_id))
+    except (InvalidTag, ValueError) as error:
+        raise KeyDecryptionError("The stored API key cannot be decrypted.") from error
+    return plain.decode()
+
+
 def key_hint(key: str) -> str:
     """What is shown instead of a key: its first 3 and last 4 characters (``sk-…a91f``)."""
     key = key.strip()
@@ -49,4 +67,12 @@ def key_hint(key: str) -> str:
     return f"{key[:3]}…{key[-4:]}"
 
 
-__all__ = ["NONCE_BYTES", "KeyDecryptionError", "decrypt_key", "encrypt_key", "key_hint"]
+__all__ = [
+    "NONCE_BYTES",
+    "KeyDecryptionError",
+    "decrypt_key",
+    "decrypt_misp_key",
+    "encrypt_key",
+    "encrypt_misp_key",
+    "key_hint",
+]

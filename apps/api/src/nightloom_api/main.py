@@ -37,6 +37,7 @@ from nightloom_api.routers import (
     health,
     jobs,
     layouts,
+    misp,
     monitoring,
     ownership,
     patterns,
@@ -127,6 +128,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(evidence_bundle.router, prefix=resolved.api_prefix)
     app.include_router(stix_imports.router, prefix=resolved.api_prefix)
     app.include_router(webhooks.router, prefix=resolved.api_prefix)
+    app.include_router(misp.admin_router, prefix=resolved.api_prefix)
+    app.include_router(misp.case_router, prefix=resolved.api_prefix)
     return app
 
 
