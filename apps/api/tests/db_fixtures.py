@@ -59,6 +59,8 @@ class RecordingJobQueue:
         self.ai_summaries: list[uuid.UUID] = []
         self.ai_agent: list[uuid.UUID] = []
         self.ai_extractions: list[uuid.UUID] = []
+        self.misp_pushes: list[uuid.UUID] = []
+        self.misp_tests: list[uuid.UUID] = []
         self.fail = False
 
     async def enqueue(self, job_id: uuid.UUID, *, timeout_seconds: int) -> None:
@@ -90,6 +92,16 @@ class RecordingJobQueue:
         if self.fail:
             raise ConnectionError("broker unavailable")
         self.ai_extractions.append(extraction_id)
+
+    async def enqueue_misp_push(self, push_id: uuid.UUID) -> None:
+        if self.fail:
+            raise ConnectionError("broker unavailable")
+        self.misp_pushes.append(push_id)
+
+    async def enqueue_misp_test(self, server_id: uuid.UUID) -> None:
+        if self.fail:
+            raise ConnectionError("broker unavailable")
+        self.misp_tests.append(server_id)
 
     def close(self) -> None:
         pass

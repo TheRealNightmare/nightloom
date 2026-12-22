@@ -247,7 +247,7 @@ Like the HIBP key, it stays in the worker's environment: never stored with a cas
 
 ## AI providers
 
-Each user adds their own model provider and API key (account menu → *AI providers* in the web app); Nightloom has no shared key. The keys are encrypted with `NIGHTLOOM_AI_SECRET`, which `make secrets` generates. Without it nobody can add a provider. If you set it by hand, use at least 32 random characters, for example `openssl rand -hex 32`, and keep it with the rest of `.env`: changing or losing it makes the stored keys unreadable, and users must enter them again.
+Each user adds their own model provider and API key (account menu → *AI providers* in the web app); Nightloom has no shared key. The keys (and the [MISP servers'](#misp) keys) are encrypted with `NIGHTLOOM_AI_SECRET`, which `make secrets` generates. Without it nobody can add a provider. If you set it by hand, use at least 32 random characters, for example `openssl rand -hex 32`, and keep it with the rest of `.env`: changing or losing it makes the stored keys unreadable, and users must enter them again.
 
 To let users run models on your own hardware, list the base URLs of your OpenAI-compatible model servers. Only these may be private addresses:
 
@@ -271,6 +271,10 @@ make up
 ```
 
 By default webhooks go only to public HTTPS addresses, checked again when the worker connects. Requests go out from the worker, like Shuttles' requests.
+
+## MISP
+
+Admins connect MISP servers under *Admin → MISP*; case owners then push a case as one MISP event from *Settings → Send to MISP*. See [Pushing to MISP](ARCHITECTURE.md#pushing-to-misp). The API keys are encrypted with `NIGHTLOOM_AI_SECRET`, as AI keys are, so it must be set. Use the key of a MISP user whose role may add and edit events. Requests go out from the worker and may reach your own network; turn the certificate check off only for a server with a self-signed certificate that you trust.
 
 ## Small hosts and Raspberry Pi
 

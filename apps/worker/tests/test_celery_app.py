@@ -21,6 +21,8 @@ from nightloom_api.jobs.queue import (
     AI_AGENT_TASK_NAME,
     AI_EXTRACTION_TASK_NAME,
     AI_SUMMARY_TASK_NAME,
+    MISP_PUSH_TASK_NAME,
+    MISP_TEST_TASK_NAME,
     TASK_NAME,
 )
 from nightloom_worker import celery_app
@@ -51,6 +53,37 @@ def test_summaries_fail_cleanly_at_the_soft_limit(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(celery_app, "_summarize_case", fake)
     assert celery_app.summarize_case_task.run(str(uuid.uuid4())) == "failed"
     assert calls == [False, True]
+
+
+def test_misp_pushes_fail_cleanly_at_the_soft_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert MISP_PUSH_TASK_NAME in celery_app.app.tasks
+    assert celery_app.push_misp_task.run("not-a-uuid") is None
+    calls: list[bool] = []
+
+    async def fake(settings: Settings, push_id: uuid.UUID, *, abandoned: bool) -> str | None:
+        calls.append(abandoned)
+        if not abandoned:
+            raise SoftTimeLimitExceeded
+        return "failed"
+
+    monkeypatch.setattr(celery_app, "_push_misp", fake)
+    assert celery_app.push_misp_task.run(str(uuid.uuid4())) == "failed"
+    assert calls == [False, True]
+
+
+def test_misp_server_tests_run_the_test(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert MISP_TEST_TASK_NAME in celery_app.app.tasks
+    assert celery_app.test_misp_server_task.run("not-a-uuid") is None
+    seen: list[uuid.UUID] = []
+
+    async def fake(settings: Settings, server_id: uuid.UUID) -> str | None:
+        seen.append(server_id)
+        return "ok"
+
+    monkeypatch.setattr(celery_app, "_test_misp", fake)
+    server_id = uuid.uuid4()
+    assert celery_app.test_misp_server_task.run(str(server_id)) == "ok"
+    assert seen == [server_id]
 
 
 def test_agent_answers_fail_cleanly_at_the_soft_limit(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -1,3 +1,4 @@
+import type { MispPush, MispServer, ServerChoice } from "../api/misp";
 import type { Webhook } from "../api/webhooks";
 import type { AuditEvent, Case, CaseRole, Member } from "../api/cases";
 import type { Change } from "../api/changes";
@@ -365,6 +366,8 @@ export function serveCase(
     ctAlerts = [],
     schedules = [],
     webhooks = [],
+    mispPushes = [],
+    mispServers = [],
   }: {
     user?: User;
     role?: CaseRole;
@@ -381,6 +384,8 @@ export function serveCase(
     ctAlerts?: CtAlert[];
     schedules?: ScanSchedule[];
     webhooks?: Webhook[];
+    mispPushes?: MispPush[];
+    mispServers?: ServerChoice[];
   } = {},
 ): void {
   const path = `/cases/${CASE_ID}`;
@@ -403,6 +408,7 @@ export function serveCase(
     .on("GET", `${path}/webhooks`, () =>
       json({ items: webhooks, max_webhooks: 5, allow_private: false }),
     )
+    .on("GET", `${path}/misp-pushes`, () => json({ items: mispPushes, servers: mispServers }))
     .on("GET", `${path}/ct-alerts?unseen=true`, () =>
       json({
         items: ctAlerts.filter((alert) => alert.acknowledged_at === null),
@@ -425,6 +431,42 @@ export function makeWebhook(overrides: Partial<Webhook> = {}): Webhook {
     created_by: null,
     created_at: "2026-12-22T10:00:00Z",
     last_delivery: null,
+    ...overrides,
+  };
+}
+
+export function makeMispServer(overrides: Partial<MispServer> = {}): MispServer {
+  return {
+    id: "m-1",
+    name: "Team MISP",
+    url: "https://misp.example.org",
+    key_hint: "Misp…pqrs",
+    verify_tls: true,
+    test_status: "ok",
+    test_error: null,
+    version: "2.5.2",
+    tested_at: "2026-12-22T10:00:00Z",
+    created_at: "2026-12-22T09:00:00Z",
+    updated_at: "2026-12-22T10:00:00Z",
+    ...overrides,
+  };
+}
+
+export function makeMispPush(overrides: Partial<MispPush> = {}): MispPush {
+  return {
+    id: "p-1",
+    server_id: "m-1",
+    server_name: "Team MISP",
+    requested_by: null,
+    include_person_data: false,
+    status: "done",
+    action: "added",
+    event_uuid: "5f0c7c2a-6d2b-4f6e-9a51-0d8f3b1c2a10",
+    attributes: 12,
+    error: null,
+    link: "https://misp.example.org/events/view/7",
+    created_at: "2026-12-22T10:00:00Z",
+    finished_at: "2026-12-22T10:00:05Z",
     ...overrides,
   };
 }

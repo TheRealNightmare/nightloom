@@ -20,6 +20,7 @@ import nightloom_api.imports.models
 import nightloom_api.jobs.models
 import nightloom_api.jobs.result_cache
 import nightloom_api.layouts.models
+import nightloom_api.misp.models
 import nightloom_api.monitoring.models
 import nightloom_api.ownership.models
 import nightloom_api.scans.models
