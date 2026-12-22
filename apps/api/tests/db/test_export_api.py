@@ -350,6 +350,31 @@ async def test_a_misp_push_sends_the_misp_export(world: World, infra: Infra) -> 
     assert sum(value.startswith("redacted:") for value in values) == 2
 
 
+async def test_an_opencti_push_sends_the_stix_export(world: World, infra: Infra) -> None:
+    """The worker pushes the export's bundle; redacted IDs stay the same between pushes."""
+    from nightloom_api.cases.models import Case
+    from nightloom_api.opencti import service as opencti
+
+    async with infra.sessionmaker() as db:
+        case = await db.get(Case, uuid.UUID(world.case_id))
+    assert case is not None
+
+    async def build() -> dict[str, Any]:
+        body = await opencti.build_bundle(
+            GraphRepository(infra.graph),
+            case,
+            exported_by="Owner",
+            include_person_data=False,
+            pseudonyms=b"k" * 32,
+        )
+        assert_no_person_data(body)
+        return validate_stix(body)
+
+    first, second = await build(), await build()
+    ids = sorted(item["id"] for item in first["objects"] if item["type"] != "bundle")
+    assert ids == sorted(item["id"] for item in second["objects"] if item["type"] != "bundle")
+
+
 async def test_csv_export_zip(world: World) -> None:
     response = await export(world.clients["viewer"], world.case_id, "csv")
 

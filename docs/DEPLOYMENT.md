@@ -278,6 +278,10 @@ By default webhooks go only to public HTTPS addresses, checked again when the wo
 
 Admins connect MISP servers under *Admin → MISP*; case owners then push a case as one MISP event from *Settings → Send to MISP*. See [Pushing to MISP](ARCHITECTURE.md#pushing-to-misp). The API keys are encrypted with `NIGHTLOOM_AI_SECRET`, as AI keys are, so it must be set. Use the key of a MISP user whose role may add and edit events. Requests go out from the worker and may reach your own network; turn the certificate check off only for a server with a self-signed certificate that you trust.
 
+## OpenCTI
+
+Admins connect OpenCTI servers under *Admin → OpenCTI*; case owners then push a case as a STIX 2.1 bundle from *Settings → Send to OpenCTI*. See [Pushing to OpenCTI](ARCHITECTURE.md#pushing-to-opencti). Nightloom uploads the bundle to OpenCTI's file import, so OpenCTI needs its STIX import connector (*ImportFileStix*) running automatically, as its standard deployments have it, and the token's user needs *Upload knowledge files*. Tokens are encrypted with `NIGHTLOOM_AI_SECRET`, like MISP keys.
+
 ## Small hosts and Raspberry Pi
 
 A **Raspberry Pi 4B with 8 GB** runs Nightloom for a small team, with these settings:

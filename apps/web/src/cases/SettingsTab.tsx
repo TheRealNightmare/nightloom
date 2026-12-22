@@ -29,6 +29,7 @@ import { VerifiedDomains } from "./VerifiedDomains";
 import { CertificateWatches } from "./CertificateWatches";
 import { ScheduledRuns } from "./ScheduledRuns";
 import { MispPushes } from "./MispPushes";
+import { OpenctiPushes } from "./OpenctiPushes";
 import { Webhooks } from "./Webhooks";
 import { ChangeReasonDialog } from "./ChangeReasonDialog";
 import { describeCaseError } from "./errors";
@@ -110,7 +111,7 @@ function settingsChanges(original: Case, values: SettingsValues): CaseUpdate {
 }
 
 /** Owner-only: purpose, legal basis, person entities, auto-pivot, site visits, retention, status,
- * verified domains, certificate monitoring, scheduled runs, webhooks, MISP pushes, deletion. */
+ * verified domains, certificate monitoring, scheduled runs, webhooks, MISP and OpenCTI pushes, deletion. */
 export function SettingsTab() {
   const { case: current, setCase } = useCase();
   if (!can(current.my_role, "manage")) return <Forbidden />;
@@ -123,6 +124,7 @@ export function SettingsTab() {
       <ScheduledRuns value={current} />
       <Webhooks value={current} />
       <MispPushes value={current} />
+      <OpenctiPushes value={current} />
       <CachedResults value={current} />
       <DangerZone value={current} />
     </div>

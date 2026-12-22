@@ -41,22 +41,35 @@ def decrypt_key(
     return plain.decode()
 
 
-def _misp_associated(server_id: uuid.UUID) -> bytes:
-    return f"nightloom-misp-key:v1:{server_id}".encode()
+def _server_associated(kind: str, server_id: uuid.UUID) -> bytes:
+    return f"nightloom-{kind}-key:v1:{server_id}".encode()
+
+
+def encrypt_server_key(
+    secret: bytes, kind: str, server_id: uuid.UUID, key: str
+) -> tuple[bytes, bytes]:
+    """(nonce, ciphertext) of a connected server's API key, bound to its kind and ID."""
+    nonce = os.urandom(NONCE_BYTES)
+    return nonce, AESGCM(secret).encrypt(nonce, key.encode(), _server_associated(kind, server_id))
+
+
+def decrypt_server_key(
+    secret: bytes, kind: str, server_id: uuid.UUID, nonce: bytes, ciphertext: bytes
+) -> str:
+    try:
+        plain = AESGCM(secret).decrypt(nonce, ciphertext, _server_associated(kind, server_id))
+    except (InvalidTag, ValueError) as error:
+        raise KeyDecryptionError("The stored API key cannot be decrypted.") from error
+    return plain.decode()
 
 
 def encrypt_misp_key(secret: bytes, server_id: uuid.UUID, key: str) -> tuple[bytes, bytes]:
     """(nonce, ciphertext) of a MISP server's API key, bound to that server."""
-    nonce = os.urandom(NONCE_BYTES)
-    return nonce, AESGCM(secret).encrypt(nonce, key.encode(), _misp_associated(server_id))
+    return encrypt_server_key(secret, "misp", server_id, key)
 
 
 def decrypt_misp_key(secret: bytes, server_id: uuid.UUID, nonce: bytes, ciphertext: bytes) -> str:
-    try:
-        plain = AESGCM(secret).decrypt(nonce, ciphertext, _misp_associated(server_id))
-    except (InvalidTag, ValueError) as error:
-        raise KeyDecryptionError("The stored API key cannot be decrypted.") from error
-    return plain.decode()
+    return decrypt_server_key(secret, "misp", server_id, nonce, ciphertext)
 
 
 def key_hint(key: str) -> str:
@@ -72,7 +85,9 @@ __all__ = [
     "KeyDecryptionError",
     "decrypt_key",
     "decrypt_misp_key",
+    "decrypt_server_key",
     "encrypt_key",
     "encrypt_misp_key",
+    "encrypt_server_key",
     "key_hint",
 ]
