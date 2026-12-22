@@ -144,6 +144,10 @@ class ScanRun(Base):
         JSONB, server_default=text("'[]'::jsonb")
     )
     step: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    # The schedule that started it, if any (for webhooks: scheduled_run.changed).
+    schedule_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("scan_schedules.id", ondelete="SET NULL", use_alter=True)
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, server_default=func.now()
     )

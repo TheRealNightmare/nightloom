@@ -201,6 +201,9 @@ services:
       # Encrypts users' AI keys (the API encrypts, only the worker decrypts).
       NIGHTLOOM_AI_SECRET: ${NIGHTLOOM_AI_SECRET:-}
       NIGHTLOOM_AI_LOCAL_URLS: ${NIGHTLOOM_AI_LOCAL_URLS:-}
+      # Webhooks: the address people open (links in events), and private receivers.
+      NIGHTLOOM_PUBLIC_URL: ${NIGHTLOOM_PUBLIC_URL:-}
+      NIGHTLOOM_WEBHOOKS_ALLOW_PRIVATE: ${NIGHTLOOM_WEBHOOKS_ALLOW_PRIVATE:-false}
       # Trust X-Forwarded-For / X-Forwarded-Proto only from the `web` proxy's
       # fixed address (see `networks` below), so the API sees the real client
       # IP behind nginx while a client cannot spoof it. Never "*".
@@ -279,6 +282,9 @@ services:
       # Users' AI keys: decrypted here, right before a request to their provider.
       NIGHTLOOM_AI_SECRET: ${NIGHTLOOM_AI_SECRET:-}
       NIGHTLOOM_AI_LOCAL_URLS: ${NIGHTLOOM_AI_LOCAL_URLS:-}
+      # Webhooks: links in events, and whether private receivers are allowed (the worker sends them).
+      NIGHTLOOM_PUBLIC_URL: ${NIGHTLOOM_PUBLIC_URL:-}
+      NIGHTLOOM_WEBHOOKS_ALLOW_PRIVATE: ${NIGHTLOOM_WEBHOOKS_ALLOW_PRIVATE:-false}
     # The default network, and the internal one the browser service is on.
     networks:
       - default

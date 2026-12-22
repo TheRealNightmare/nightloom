@@ -49,6 +49,7 @@ from nightloom_api.routers import (
     stix_imports,
     users,
     views,
+    webhooks,
 )
 
 
@@ -125,6 +126,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(evidence_items.router, prefix=resolved.api_prefix)
     app.include_router(evidence_bundle.router, prefix=resolved.api_prefix)
     app.include_router(stix_imports.router, prefix=resolved.api_prefix)
+    app.include_router(webhooks.router, prefix=resolved.api_prefix)
     return app
 
 

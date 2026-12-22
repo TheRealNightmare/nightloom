@@ -143,6 +143,8 @@ Complete (0.6.0).
   - [x] MISP event export: one event, every entity an attribute (never for IDS), relationships in its report
   - [x] PDF case report
 - [ ] Integrations
+  - [x] Signed webhooks per case (JSON, Slack, Discord): certificate alerts, ended runs, scheduled runs that changed something
+  - [ ] Push a case to MISP or OpenCTI over their APIs
 
 ## M8 — Community
 

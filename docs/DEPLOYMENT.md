@@ -258,6 +258,20 @@ make up
 
 A model server in another Compose project or on the host must be reachable from the worker container (join its network, or use the host's address). Requests to cloud providers go out from the worker, like Shuttles' requests.
 
+## Webhooks
+
+Case owners can send a case's events (new certificate alerts, runs that ended, scheduled runs that found something) to Slack, Discord or any service that takes a signed JSON POST: *Settings → Webhooks* in a case. See [Webhooks](ARCHITECTURE.md#webhooks).
+
+```sh
+# Links in events point here (without it they are paths such as /cases/<id>/graph).
+NIGHTLOOM_PUBLIC_URL=https://nightloom.example.org
+# Allow receivers on your own network and plain HTTP (for example n8n at http://n8n:5678).
+NIGHTLOOM_WEBHOOKS_ALLOW_PRIVATE=true
+make up
+```
+
+By default webhooks go only to public HTTPS addresses, checked again when the worker connects. Requests go out from the worker, like Shuttles' requests.
+
 ## Small hosts and Raspberry Pi
 
 A **Raspberry Pi 4B with 8 GB** runs Nightloom for a small team, with these settings:

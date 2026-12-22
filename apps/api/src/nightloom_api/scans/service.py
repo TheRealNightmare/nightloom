@@ -76,6 +76,7 @@ from nightloom_api.scans.patterns import (
     follows,
 )
 from nightloom_api.scans.profiles import Profile
+from nightloom_api.webhooks import service as webhooks
 from nightloom_core.entities import EntityType, Sensitivity, sensitivity_of
 from nightloom_core.normalize import NormalizationError, parse_key
 from nightloom_sdk.registry import ShuttleRegistry
@@ -295,6 +296,7 @@ async def create_run(
         max_entities=PIVOT_MAX_ENTITIES if pivot else MAX_STEP_ENTITIES if pattern else 0,
         seen=list(dict.fromkeys(seeds)),
         discovered=0,
+        schedule_id=schedule_id,
         pattern_steps=[step.to_json() for step in pattern.steps] if pattern else [],
         step=0,
     )
@@ -512,6 +514,23 @@ def _end(run: ScanRun, status: RunStatus, reason: str | None = None) -> None:
     run.stop_reason = reason
 
 
+async def _ended(db: AsyncSession, run: ScanRun) -> None:
+    """Record the webhook events of a run that just ended (no commit)."""
+    await webhooks.emit_run_ended(
+        db,
+        webhooks.EndedRun(
+            id=run.id,
+            case_id=run.case_id,
+            name=run.profile_name,
+            status=run.status,
+            stop_reason=run.stop_reason,
+            entities=run.entities,
+            pattern=run.is_pattern,
+            scheduled=run.schedule_id is not None,
+        ),
+    )
+
+
 async def release(
     sessionmaker: async_sessionmaker[AsyncSession],
     *,
@@ -555,18 +574,22 @@ async def release(
                 case = await jobs.lock_case_for_job(db, run.case_id)
                 if case is None or not jobs.case_is_open(case):
                     _end(run, RunStatus.STOPPED, "case_not_open")
+                    await _ended(db, run)
                     continue
                 if not await jobs.requester_may_run(db, run.case_id, user_id):
                     _end(run, RunStatus.STOPPED, "requester_not_allowed")
+                    await _ended(db, run)
                     continue
                 await advance(db, run, case, registry)
             if run.released < run.total:
                 case = await jobs.lock_case_for_job(db, run.case_id)
                 if not jobs.case_is_open(case):
                     _end(run, RunStatus.STOPPED, "case_not_open")
+                    await _ended(db, run)
                     continue
                 if not await jobs.requester_may_run(db, run.case_id, user_id):
                     _end(run, RunStatus.STOPPED, "requester_not_allowed")
+                    await _ended(db, run)
                     continue
             while free > 0 and run.released < run.total:
                 item: dict[str, Any] = run.plan[run.released]
@@ -610,6 +633,7 @@ async def release(
                 free -= 1
             if run.released >= run.total and await _active_in_run(db, run.id) == 0:
                 _end(run, RunStatus.FINISHED)
+                await _ended(db, run)
     return released
 
 
@@ -673,6 +697,7 @@ async def stop_orphaned_runs(db: AsyncSession) -> int:
     )
     for run in runs:
         _end(run, RunStatus.STOPPED, "requester_not_allowed")
+        await _ended(db, run)
     return len(runs)
 
 
@@ -742,6 +767,7 @@ async def cancel_run(db: AsyncSession, run: ScanRun, *, actor: Actor) -> ScanRun
     )
     for job in active:
         await jobs.cancel_job(db, job, actor=actor, commit=False)
+    await _ended(db, run)
     await audit.record(
         db,
         action=AuditAction.SCAN_RUN_CANCEL,

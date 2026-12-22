@@ -1,3 +1,4 @@
+import type { Webhook } from "../api/webhooks";
 import type { AuditEvent, Case, CaseRole, Member } from "../api/cases";
 import type { Change } from "../api/changes";
 import type { ScanSchedule } from "../api/schedules";
@@ -363,6 +364,7 @@ export function serveCase(
     ctWatches = [],
     ctAlerts = [],
     schedules = [],
+    webhooks = [],
   }: {
     user?: User;
     role?: CaseRole;
@@ -378,6 +380,7 @@ export function serveCase(
     ctWatches?: CtWatch[];
     ctAlerts?: CtAlert[];
     schedules?: ScanSchedule[];
+    webhooks?: Webhook[];
   } = {},
 ): void {
   const path = `/cases/${CASE_ID}`;
@@ -397,6 +400,9 @@ export function serveCase(
     .on("GET", `${path}/verifications`, () => json({ items: verifications }))
     .on("GET", `${path}/ct-watches`, () => json({ items: ctWatches }))
     .on("GET", `${path}/scan-schedules`, () => json({ items: schedules }))
+    .on("GET", `${path}/webhooks`, () =>
+      json({ items: webhooks, max_webhooks: 5, allow_private: false }),
+    )
     .on("GET", `${path}/ct-alerts?unseen=true`, () =>
       json({
         items: ctAlerts.filter((alert) => alert.acknowledged_at === null),
@@ -404,4 +410,21 @@ export function serveCase(
       }),
     )
     .on("GET", "/cases?limit=25", () => json(EMPTY_PAGE));
+}
+
+export function makeWebhook(overrides: Partial<Webhook> = {}): Webhook {
+  return {
+    id: "w-1",
+    url: "https://hooks.slack.com/…",
+    host: "hooks.slack.com",
+    format: "slack",
+    events: ["ct_alert.created"],
+    enabled: true,
+    disabled_reason: null,
+    consecutive_failures: 0,
+    created_by: null,
+    created_at: "2026-12-22T10:00:00Z",
+    last_delivery: null,
+    ...overrides,
+  };
 }

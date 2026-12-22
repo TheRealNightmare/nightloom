@@ -3154,6 +3154,18 @@ button.admiralty__code {
   border-radius: 8px;
 }
 
+.webhook__deliveries {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 14px;
+}
+
+.webhook__secret code {
+  word-break: break-all;
+}
+
 .choice--inline {
   display: inline-flex;
   margin-right: 12px;

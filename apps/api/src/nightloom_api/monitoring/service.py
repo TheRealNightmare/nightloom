@@ -45,6 +45,7 @@ from nightloom_api.jobs import service as jobs
 from nightloom_api.jobs.models import FINISHED_STATUSES, Job, JobStatus
 from nightloom_api.jobs.queue import JobQueue
 from nightloom_api.monitoring.models import CtAlert, CtWatch
+from nightloom_api.webhooks import service as webhooks
 from nightloom_core.entities import EntityType
 from nightloom_core.normalize import (
     NormalizationError,
@@ -372,6 +373,15 @@ async def record_alert(db: AsyncSession, watch: CtWatch, job: Job, news: News) -
             "names": len(news.names),
             "job_id": str(job.id),
         },
+    )
+    await webhooks.emit_ct_alert(
+        db,
+        watch.case_id,
+        domain=watch.domain,
+        kind=watch.kind,
+        certificates=news.certificates,
+        names=len(news.names),
+        alert_id=alert.id,
     )
     return alert
 

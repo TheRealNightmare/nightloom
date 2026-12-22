@@ -156,6 +156,9 @@ describe("describeAuditEvent", () => {
     [ev("pattern.create", { name: "Mail first" }), "saved the pattern Mail first"],
     [ev("pattern.update", { name: "Mail" }), "changed the pattern Mail"],
     [ev("pattern.delete", {}), "deleted the pattern"],
+    [ev("webhook.create", { host: "hooks.slack.com" }), "added a webhook to hooks.slack.com"],
+    [ev("webhook.update", { host: "n8n.example.org" }), "changed the webhook to n8n.example.org"],
+    [ev("webhook.delete", {}), "deleted the webhook to a URL"],
     [
       ev("scan_run.create", { profile_name: "Exposure check", jobs: 4 }, { case_id: "c-1" }),
       "ran Exposure check (4 jobs)",

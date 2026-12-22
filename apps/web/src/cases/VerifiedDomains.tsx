@@ -33,7 +33,7 @@ const BADGE: Record<Verification["status"], string> = {
   expired: "cancelled",
 };
 
-function CopyButton({ text, label }: { text: string; label: string }) {
+export function CopyButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
   const clipboard = typeof navigator === "undefined" ? undefined : navigator.clipboard;
   if (clipboard === undefined) return null;

@@ -28,6 +28,7 @@ import { useCase } from "./caseContext";
 import { VerifiedDomains } from "./VerifiedDomains";
 import { CertificateWatches } from "./CertificateWatches";
 import { ScheduledRuns } from "./ScheduledRuns";
+import { Webhooks } from "./Webhooks";
 import { ChangeReasonDialog } from "./ChangeReasonDialog";
 import { describeCaseError } from "./errors";
 import { Forbidden } from "./Feedback";
@@ -108,7 +109,7 @@ function settingsChanges(original: Case, values: SettingsValues): CaseUpdate {
 }
 
 /** Owner-only: purpose, legal basis, person entities, auto-pivot, site visits, retention, status,
- * verified domains, certificate monitoring, scheduled runs, deletion. */
+ * verified domains, certificate monitoring, scheduled runs, webhooks, deletion. */
 export function SettingsTab() {
   const { case: current, setCase } = useCase();
   if (!can(current.my_role, "manage")) return <Forbidden />;
@@ -119,6 +120,7 @@ export function SettingsTab() {
       <VerifiedDomains value={current} />
       <CertificateWatches value={current} />
       <ScheduledRuns value={current} />
+      <Webhooks value={current} />
       <CachedResults value={current} />
       <DangerZone value={current} />
     </div>
