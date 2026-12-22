@@ -60,6 +60,14 @@ export const routes: RouteObject[] = [
         ],
       },
       {
+        path: "patterns",
+        // Playbooks of Shuttle steps: loaded on demand.
+        lazy: async () => ({
+          Component: (await import("../patterns/PatternsPage")).PatternsPage,
+        }),
+        hydrateFallbackElement: <Splash />,
+      },
+      {
         path: "account/ai",
         // The user's own AI providers: loaded on demand.
         lazy: async () => ({

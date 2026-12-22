@@ -2,6 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
 
+import { resetPatternCache } from "../api/patterns";
 import { resetProfileCache } from "../api/scans";
 import { resetShuttleCache } from "../api/shuttles";
 
@@ -35,4 +36,5 @@ afterEach(() => {
   // Each test serves its own Shuttles.
   resetShuttleCache();
   resetProfileCache();
+  resetPatternCache();
 });

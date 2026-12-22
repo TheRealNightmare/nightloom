@@ -153,6 +153,9 @@ describe("describeAuditEvent", () => {
     [ev("scan_profile.create", { name: "Mail check" }), "created the scan profile Mail check"],
     [ev("scan_profile.update", { name: "Mail" }), "changed the scan profile Mail"],
     [ev("scan_profile.delete", {}), "deleted the scan profile"],
+    [ev("pattern.create", { name: "Mail first" }), "saved the pattern Mail first"],
+    [ev("pattern.update", { name: "Mail" }), "changed the pattern Mail"],
+    [ev("pattern.delete", {}), "deleted the pattern"],
     [
       ev("scan_run.create", { profile_name: "Exposure check", jobs: 4 }, { case_id: "c-1" }),
       "ran Exposure check (4 jobs)",

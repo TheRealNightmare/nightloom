@@ -59,8 +59,10 @@ test("an admin adds a scan profile, runs it on a domain and pivots from it", asy
 
   // Run the new profile on it.
   const details = page.getByRole("complementary", { name: "Details" });
-  const section = details.getByRole("region", { name: "Run a profile" });
-  await section.getByRole("combobox", { name: "Profile" }).selectOption({ label: profileName });
+  const section = details.getByRole("region", { name: "Run a profile or pattern" });
+  await section
+    .getByRole("combobox", { name: "Profile or pattern" })
+    .selectOption({ label: profileName });
   await section.getByRole("button", { name: `Run on ${dnsDomain}` }).click();
   await expect(section.getByRole("status")).toHaveText(/^Queued 2 jobs\./);
 

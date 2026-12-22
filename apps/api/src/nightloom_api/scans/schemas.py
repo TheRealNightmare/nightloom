@@ -5,9 +5,11 @@ from collections import Counter
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from nightloom_api.scans import patterns as pattern_rules
 from nightloom_api.scans.models import ScanRun, ScanSchedule, ScheduleEvery
+from nightloom_api.scans.patterns import Pattern, Step, StepInput
 from nightloom_api.scans.profiles import (
     DESCRIPTION_MAX_LENGTH,
     MAX_SHUTTLES,
@@ -74,12 +76,103 @@ class ProfileUpdate(BaseModel):
     )
 
 
+# --- patterns ------------------------------------------------------------------------------
+
+
+class StepBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    shuttles: list[ShuttleName] = Field(
+        min_length=1, max_length=pattern_rules.MAX_STEP_SHUTTLES * 2
+    )
+    on: StepInput
+    types: list[EntityType] = Field(default_factory=list, max_length=len(EntityType))
+
+    def to_step(self) -> Step:
+        return Step(shuttles=tuple(self.shuttles), on=self.on, types=tuple(self.types))
+
+
+class StepOut(BaseModel):
+    shuttles: list[str]
+    on: StepInput
+    types: list[EntityType]
+
+
+class PatternOut(BaseModel):
+    id: str
+    name: str
+    description: str
+    steps: list[StepOut]
+    built_in: bool
+    # Shared with everyone on the instance (built-in patterns always are).
+    shared: bool
+    # The user who saved it, and whether it is the caller's (who may change it).
+    owner_id: uuid.UUID | None
+    owner_name: str | None
+    mine: bool
+    # What the first step can start on.
+    input_types: list[EntityType]
+    # Its Shuttles that are not installed (left out of runs).
+    missing_shuttles: list[str]
+    updated_at: datetime | None
+
+    @classmethod
+    def build(cls, pattern: Pattern, registry: ShuttleRegistry, user_id: uuid.UUID) -> "PatternOut":
+        return cls(
+            id=pattern.id,
+            name=pattern.name,
+            description=pattern.description,
+            steps=[
+                StepOut(shuttles=list(step.shuttles), on=step.on, types=list(step.types))
+                for step in pattern.steps
+            ],
+            built_in=pattern.built_in,
+            shared=pattern.shared,
+            owner_id=pattern.owner_id,
+            owner_name=pattern.owner_name,
+            mine=pattern.owner_id == user_id,
+            input_types=pattern_rules.input_types(pattern, registry),
+            missing_shuttles=pattern_rules.missing_shuttles(pattern, registry),
+            updated_at=pattern.updated_at,
+        )
+
+
+PatternName = Annotated[str, StringConstraints(max_length=pattern_rules.NAME_MAX_LENGTH * 2)]
+PatternDescription = Annotated[
+    str, StringConstraints(max_length=pattern_rules.DESCRIPTION_MAX_LENGTH * 2)
+]
+
+
+class PatternCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: PatternName
+    description: PatternDescription = ""
+    steps: list[StepBody] = Field(min_length=1, max_length=pattern_rules.MAX_STEPS)
+    shared: bool = False
+
+
+class PatternUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: PatternName | None = None
+    description: PatternDescription | None = None
+    steps: list[StepBody] | None = Field(
+        default=None, min_length=1, max_length=pattern_rules.MAX_STEPS
+    )
+    shared: bool | None = None
+
+
+# --- runs ------------------------------------------------------------------------------------
+
+
 class RunCreate(BaseModel):
-    """Body of ``POST /cases/{id}/scan-runs``."""
+    """Body of ``POST /cases/{id}/scan-runs``: a profile or a pattern."""
 
     model_config = ConfigDict(extra="forbid")
 
-    profile_id: Annotated[str, StringConstraints(min_length=1, max_length=64)]
+    profile_id: Annotated[str, StringConstraints(min_length=1, max_length=64)] | None = None
+    pattern_id: Annotated[str, StringConstraints(min_length=1, max_length=64)] | None = None
     entity_keys: list[
         Annotated[str, StringConstraints(min_length=1, max_length=MAX_KEY_LENGTH)]
     ] = Field(min_length=1, max_length=MAX_RUN_ENTITIES)
@@ -87,6 +180,14 @@ class RunCreate(BaseModel):
     fresh: bool = False
     # Also continue from the infrastructure entities it finds (the case must allow it).
     pivot: bool = False
+
+    @model_validator(mode="after")
+    def _one_kind(self) -> "RunCreate":
+        if (self.profile_id is None) == (self.pattern_id is None):
+            raise ValueError("Give either profile_id or pattern_id.")
+        if self.pattern_id is not None and self.pivot:
+            raise ValueError("A pattern run cannot also pivot.")
+        return self
 
 
 class RunJobs(BaseModel):
@@ -128,6 +229,11 @@ class RunOut(BaseModel):
     discovered: int
     depth: int
     capped: str | None
+    # A pattern run (profile_id and profile_name then name the pattern): how
+    # many steps it has and the latest one planned so far (0-based).
+    pattern: bool
+    steps: int
+    step: int
     created_at: datetime
     finished_at: datetime | None
 
@@ -155,6 +261,9 @@ class RunOut(BaseModel):
             discovered=run.discovered,
             depth=max((int(item.get("depth", 0)) for item in run.plan[: run.released]), default=0),
             capped=run.capped,
+            pattern=run.is_pattern,
+            steps=len(run.pattern_steps),
+            step=run.step,
             created_at=run.created_at,
             finished_at=run.finished_at,
         )

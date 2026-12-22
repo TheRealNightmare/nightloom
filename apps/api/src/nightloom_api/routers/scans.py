@@ -29,7 +29,7 @@ from nightloom_api.infra.graph import get_graph_repository
 from nightloom_api.jobs.queue import JobQueue, get_job_queue
 from nightloom_api.jobs.service import get_shuttle_registry
 from nightloom_api.routers.graph import GRAPH_UNAVAILABLE, canonical_key, ensure_open
-from nightloom_api.scans import profiles, service
+from nightloom_api.scans import patterns, profiles, service
 from nightloom_api.scans.models import ScanProfile
 from nightloom_api.scans.schemas import (
     ProfileCreate,
@@ -56,6 +56,7 @@ Runner = Annotated[CaseAccess, Depends(case_access(Capability.RUN_SHUTTLES))]
 
 BUILT_IN_READ_ONLY = "Built-in profiles cannot be changed or deleted."
 UNKNOWN_PROFILE = "Unknown profile."
+UNKNOWN_PATTERN = "Unknown pattern."
 NAME_TAKEN = "A profile with this name already exists."
 PIVOT_INFRASTRUCTURE_ONLY = (
     "Auto-pivot starts only from infrastructure entities, such as domains and IP addresses."
@@ -251,14 +252,17 @@ async def create_run(
     queue: Annotated[JobQueue, Depends(get_job_queue)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> RunOut:
-    """Run a profile's Shuttles on up to 25 entities of this case (editors and owners).
+    """Run a profile's Shuttles, or a pattern, on up to 25 entities of this case
+    (editors and owners).
 
     Every (Shuttle, entity) pair the guardrails allow is planned; the jobs are
     queued as the caller's job slots free up (at most 100 per run, two runs
     in progress per user). ``fresh: true`` skips the result cache.
     ``pivot: true`` (only where the case allows auto-pivot, else 403) also
     continues from the infrastructure entities the run finds, up to 2 hops,
-    200 jobs and 500 new entities.
+    200 jobs and 500 new entities. With ``pattern_id`` (a built-in pattern,
+    the caller's own or a shared one) the first step is planned now and each
+    later step once the one before has finished, up to 200 jobs.
     """
     await ensure_open(db, access)
     # A rollback expires the loaded case and user: keep what is needed after one.
@@ -272,10 +276,18 @@ async def create_run(
             actor=actor,
             target_type=TargetType.SCAN_RUN,
             case_id=case_id,
-            details={"profile": body.profile_id[:64], "reason": "auto_pivot_disabled"},
+            details={"profile": (body.profile_id or "")[:64], "reason": "auto_pivot_disabled"},
         )
         raise HTTPException(status.HTTP_403_FORBIDDEN, AUTO_PIVOT_OFF)
-    profile = await profiles.get_profile(db, body.profile_id)
+    pattern: patterns.Pattern | None = None
+    if body.pattern_id is not None:
+        pattern = await patterns.get_pattern(db, body.pattern_id, access.user.id)
+        if pattern is None:
+            await db.rollback()
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, UNKNOWN_PATTERN)
+        profile: profiles.Profile | None = service.pattern_profile(pattern)
+    else:
+        profile = await profiles.get_profile(db, body.profile_id or "")
     if profile is None:
         await db.rollback()
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, UNKNOWN_PROFILE)
@@ -299,16 +311,26 @@ async def create_run(
     if body.pivot and any(not service.pivots_through(t) for _, t in entities):
         await db.rollback()
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, PIVOT_INFRASTRUCTURE_ONLY)
-    plan = service.plan_run(
-        profile,
-        entities,
-        registry,
-        # Person-related Shuttles never run in a pivot, whatever the case allows,
-        # and neither do Shuttles that visit the site.
-        allow_person_entities=access.case.allow_person_entities and not body.pivot,
-        allow_site_visits=access.case.allow_site_visits and not body.pivot,
-        pivot=body.pivot,
-    )
+    if pattern is not None:
+        plan = service.plan_step(
+            pattern.steps[0],
+            0,
+            entities,
+            registry,
+            allow_person_entities=access.case.allow_person_entities,
+            allow_site_visits=access.case.allow_site_visits,
+        )
+    else:
+        plan = service.plan_run(
+            profile,
+            entities,
+            registry,
+            # Person-related Shuttles never run in a pivot, whatever the case allows,
+            # and neither do Shuttles that visit the site.
+            allow_person_entities=access.case.allow_person_entities and not body.pivot,
+            allow_site_visits=access.case.allow_site_visits and not body.pivot,
+            pivot=body.pivot,
+        )
     try:
         run = await service.create_run(
             db,
@@ -321,6 +343,7 @@ async def create_run(
             use_cache=not body.fresh,
             pivot=body.pivot,
             seeds=keys,
+            pattern=pattern,
         )
     except service.RunError as error:
         await db.rollback()

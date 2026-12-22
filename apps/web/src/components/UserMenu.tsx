@@ -151,6 +151,20 @@ export function UserMenu({ user }: UserMenuProps) {
                 className="user-menu__item"
                 onClick={() => {
                   setOpen(false);
+                  void navigate("/patterns");
+                }}
+              >
+                Patterns
+              </button>
+            </li>
+            <li role="none">
+              <button
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                className="user-menu__item"
+                onClick={() => {
+                  setOpen(false);
                   void navigate("/account/ai");
                 }}
               >

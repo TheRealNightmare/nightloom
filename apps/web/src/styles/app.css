@@ -3135,6 +3135,30 @@ button.admiralty__code {
   font-size: 12px;
 }
 
+.run-profile__steps,
+.pattern-steps {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 20px;
+  font-size: 14px;
+}
+
+.run-profile__steps .run-profile__shuttle {
+  margin-right: 4px;
+}
+
+.pattern-step {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.choice--inline {
+  display: inline-flex;
+  margin-right: 12px;
+}
+
 .run-profile__shuttle[data-missing] {
   color: var(--muted);
   text-decoration: line-through;

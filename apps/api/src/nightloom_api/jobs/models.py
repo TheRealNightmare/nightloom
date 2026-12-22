@@ -119,6 +119,8 @@ class Job(Base):
     # whether what the job found has been added to the pivot's plan.
     pivot_depth: Mapped[int | None] = mapped_column()
     pivot_expanded: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # For a pattern's jobs: the step (0-based) that planned it.
+    run_step: Mapped[int | None] = mapped_column()
 
     def __repr__(self) -> str:
         # No input key: it can be personal data, and reprs end up in logs.

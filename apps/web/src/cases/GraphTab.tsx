@@ -267,7 +267,7 @@ export function GraphTab() {
     [startJob],
   );
   const runProfile = useCallback(
-    async (profile: ScanProfile, entityKeys: string[], options: RunOptions = {}) => {
+    async (profile: { id: string }, entityKeys: string[], options: RunOptions = {}) => {
       const run = await startRun(profile.id, entityKeys, options);
       setJobsOpen(true);
       return run;

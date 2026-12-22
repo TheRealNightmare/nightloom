@@ -105,7 +105,10 @@ describe("AI providers page", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Ada Analyst/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: "AI providers" }));
     expect(await screen.findByRole("heading", { name: "AI providers", level: 1 })).toBeVisible();
-    expect(document.title).toMatch(/^AI providers/);
+    // The title is set in an effect after the page renders.
+    await waitFor(() => {
+      expect(document.title).toMatch(/^AI providers/);
+    });
   });
 
   it("adds a provider with its key, then tests it at once", async () => {

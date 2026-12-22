@@ -5,17 +5,21 @@ import { cancelRun, createRun, listRuns, type ScanRun } from "../../api/scans";
 import { describeCaseError } from "../errors";
 import { JOB_POLL_MS, usePageVisible } from "./useCaseJobs";
 
-/** `fresh` skips the result cache; `pivot` also scans what the run finds. */
+/**
+ * `fresh` skips the result cache; `pivot` also scans what the run finds;
+ * `pattern` runs the pattern with this ID instead of a profile.
+ */
 export interface RunOptions {
   fresh?: boolean;
   pivot?: boolean;
+  pattern?: boolean;
 }
 
 export interface CaseRuns {
   /** Newest first. */
   runs: ScanRun[];
   error: string | null;
-  /** Starts a profile run; rejects with the API's error so the caller can show it. */
+  /** Starts a profile or pattern run; rejects with the API's error so the caller can show it. */
   start: (profileId: string, entityKeys: string[], options?: RunOptions) => Promise<ScanRun>;
   /** Cancels a run; rejects with the API's error. */
   cancel: (runId: string) => Promise<ScanRun>;
@@ -85,10 +89,10 @@ export function useCaseRuns(caseId: string, refreshJobs: () => Promise<void>): C
     async (
       profileId: string,
       entityKeys: string[],
-      { fresh = false, pivot = false }: RunOptions = {},
+      { fresh = false, pivot = false, pattern = false }: RunOptions = {},
     ) => {
       const run = await createRun(caseId, {
-        profile_id: profileId,
+        ...(pattern ? { pattern_id: profileId } : { profile_id: profileId }),
         entity_keys: entityKeys,
         ...(fresh ? { fresh: true } : {}),
         ...(pivot ? { pivot: true } : {}),

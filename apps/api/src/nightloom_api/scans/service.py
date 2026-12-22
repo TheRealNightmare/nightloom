@@ -27,6 +27,18 @@ the seeds. A pivot plans at most :data:`PIVOT_MAX_JOBS` jobs and
 :data:`PIVOT_MAX_ENTITIES` new entities; reaching either stops the expansion
 (``capped``) while what was planned runs to the end. Expanding happens under
 the same locks as releasing, before the run can be called finished.
+
+A **pattern run** plans its first step when it is created. Once every job
+of the latest planned step has been released and has finished, the next
+step is **planned** under the same locks: its Shuttles on the starting
+entities, or on what the previous step's jobs (or every earlier step's)
+created or updated, never person-related types (see
+:mod:`nightloom_api.scans.patterns`). A step that finds nothing to run on is
+passed over. A pattern run plans at most
+:data:`~nightloom_api.scans.patterns.MAX_PATTERN_JOBS` jobs and takes at most
+:data:`~nightloom_api.scans.patterns.MAX_STEP_ENTITIES` entities into a
+step; reaching either sets ``capped``, and reaching the job limit ends the
+planning.
 """
 
 import logging
@@ -55,6 +67,14 @@ from nightloom_api.jobs.models import (
 )
 from nightloom_api.jobs.queue import JobQueue
 from nightloom_api.scans.models import RunStatus, ScanRun
+from nightloom_api.scans.patterns import (
+    MAX_PATTERN_JOBS,
+    MAX_STEP_ENTITIES,
+    Pattern,
+    Step,
+    StepInput,
+    follows,
+)
 from nightloom_api.scans.profiles import Profile
 from nightloom_core.entities import EntityType, Sensitivity, sensitivity_of
 from nightloom_core.normalize import NormalizationError, parse_key
@@ -122,7 +142,7 @@ class RunFinishedError(RunError):
 
 @dataclass(frozen=True)
 class Plan:
-    items: list[dict[str, str]]
+    items: list[dict[str, Any]]
     # Pairs left out, by reason ("not_accepted", "person_entities_disabled", "not_installed",
     # "not_in_pivots", ...).
     skipped: Counter[str]
@@ -142,7 +162,7 @@ def plan_run(
     With ``pivot``, Shuttles that declare ``pivots=False`` are left out
     (``not_in_pivots``).
     """
-    items: list[dict[str, str]] = []
+    items: list[dict[str, Any]] = []
     skipped: Counter[str] = Counter()
     for key, entity_type in entities:
         for name in profile.shuttles:
@@ -167,6 +187,45 @@ def plan_run(
                 continue
             items.append({"shuttle": name, "entity_key": key})
     return Plan(items=items, skipped=skipped)
+
+
+def _step_profile(step: Step) -> Profile:
+    return Profile(id="", name="", description="", shuttles=step.shuttles, built_in=False)
+
+
+def plan_step(
+    step: Step,
+    number: int,
+    entities: Sequence[tuple[str, EntityType]],
+    registry: ShuttleRegistry,
+    *,
+    allow_person_entities: bool,
+    allow_site_visits: bool,
+    planned: set[tuple[str, str]] | None = None,
+) -> Plan:
+    """One pattern step on these entities: :func:`plan_run` for the step's Shuttles.
+
+    Entities of other types than the step's ``types`` (when it names any) are
+    left out without counting. On found entities, person-related and visiting
+    Shuttles never run, whatever the case allows. Pairs already in
+    ``planned`` (Shuttle, key) are not planned again. Items carry ``step``.
+    """
+    wanted = [(key, t) for key, t in entities if not step.types or t in step.types]
+    starting = step.on == StepInput.START
+    plan = plan_run(
+        _step_profile(step),
+        wanted,
+        registry,
+        allow_person_entities=allow_person_entities and starting,
+        allow_site_visits=allow_site_visits and starting,
+    )
+    done = planned or set()
+    items = [
+        {**item, "step": number}
+        for item in plan.items
+        if (item["shuttle"], item["entity_key"]) not in done
+    ]
+    return Plan(items=items, skipped=plan.skipped)
 
 
 # --- creating --------------------------------------------------------------------------------
@@ -194,16 +253,20 @@ async def create_run(
     pivot: bool = False,
     seeds: Sequence[str] = (),
     schedule_id: uuid.UUID | None = None,
+    pattern: Pattern | None = None,
 ) -> ScanRun:
     """Insert a running run (nothing released yet) and its ``scan_run.create`` event; commits.
 
     With ``pivot`` the run also continues from what it finds (see the module
     docstring); ``seeds`` are the entities it starts from. ``schedule_id``
-    names the schedule that started it, in the audit event.
+    names the schedule that started it, in the audit event. With ``pattern``
+    (``profile`` then names it, see :func:`pattern_profile`), ``plan`` is its
+    first step and later steps are planned as the run goes.
     """
     if not plan.items:
+        what = "pattern's first step" if pattern is not None else "profile"
         raise RunError(
-            "None of this profile's Shuttles can run on the selected entities.", reason="empty"
+            f"None of this {what}'s Shuttles can run on the selected entities.", reason="empty"
         )
     if len(plan.items) > MAX_RUN_JOBS:
         raise RunError(
@@ -220,7 +283,7 @@ async def create_run(
         profile_name=profile.name,
         requested_by=user.id,
         status=RunStatus.RUNNING.value,
-        plan=[{**item, "depth": 0} for item in plan.items] if pivot else plan.items,
+        plan=[{**item, "depth": 0} for item in plan.items] if pivot else list(plan.items),
         released=0,
         skipped=sum(plan.skipped.values()),
         entities=entities,
@@ -228,10 +291,12 @@ async def create_run(
         profile_shuttles=list(profile.shuttles),
         pivot=pivot,
         max_depth=PIVOT_MAX_DEPTH if pivot else 0,
-        max_jobs=PIVOT_MAX_JOBS if pivot else len(plan.items),
-        max_entities=PIVOT_MAX_ENTITIES if pivot else 0,
+        max_jobs=PIVOT_MAX_JOBS if pivot else MAX_PATTERN_JOBS if pattern else len(plan.items),
+        max_entities=PIVOT_MAX_ENTITIES if pivot else MAX_STEP_ENTITIES if pattern else 0,
         seen=list(dict.fromkeys(seeds)),
         discovered=0,
+        pattern_steps=[step.to_json() for step in pattern.steps] if pattern else [],
+        step=0,
     )
     db.add(run)
     await db.flush()
@@ -251,6 +316,7 @@ async def create_run(
             "skipped": dict(sorted(plan.skipped.items())),
             **({} if use_cache else {"fresh": True}),
             **({"pivot": True} if pivot else {}),
+            **({"pattern": True, "steps": len(pattern.steps)} if pattern else {}),
             **({"schedule": str(schedule_id)} if schedule_id is not None else {}),
         },
     )
@@ -352,6 +418,94 @@ async def expand(db: AsyncSession, run: ScanRun, registry: ShuttleRegistry) -> i
     return found
 
 
+def pattern_profile(pattern: Pattern) -> Profile:
+    """What a pattern run records as its profile: the pattern's ID, name and Shuttles."""
+    return Profile(
+        id=pattern.id,
+        name=pattern.name,
+        description=pattern.description,
+        shuttles=pattern.shuttles,
+        built_in=pattern.built_in,
+    )
+
+
+async def _found_by_steps(db: AsyncSession, run: ScanRun, steps: range) -> list[str]:
+    """Keys the run's finished jobs of these steps created or updated, in job order."""
+    rows = await db.execute(
+        select(Job.stats)
+        .where(
+            Job.run_id == run.id,
+            Job.run_step.in_(list(steps)),
+            Job.status.in_([JobStatus.SUCCEEDED, JobStatus.FAILED]),
+        )
+        .order_by(Job.created_at, Job.id)
+    )
+    found: dict[str, None] = {}
+    for stats in rows.scalars():
+        for key in (stats or {}).get("entities_touched") or []:
+            if isinstance(key, str):
+                found.setdefault(key)
+    return list(found)
+
+
+def _typed(keys: Sequence[str]) -> list[tuple[str, EntityType]]:
+    typed: list[tuple[str, EntityType]] = []
+    for key in keys:
+        try:
+            typed.append((key, parse_key(key)[0]))
+        except NormalizationError:
+            continue
+    return typed
+
+
+async def advance(db: AsyncSession, run: ScanRun, case: Case, registry: ShuttleRegistry) -> int:
+    """Plan a pattern run's next step that has something to run. Returns how many jobs.
+
+    Called when every job planned so far has been released and has finished;
+    the run (and the case) must be locked by the caller (see :func:`release`).
+    Steps that find nothing are passed over.
+    """
+    steps = [Step.from_json(step) for step in run.pattern_steps]
+    seeds = set(run.seen)
+    planned = {(str(item["shuttle"]), str(item["entity_key"])) for item in run.plan}
+    while run.step + 1 < len(steps) and run.capped != "jobs":
+        number = run.step + 1
+        step = steps[number]
+        run.step = number
+        if step.on == StepInput.START:
+            entities = _typed(run.seen)
+        else:
+            earlier = range(number - 1, number) if step.on == StepInput.PREVIOUS else range(number)
+            found = [key for key in await _found_by_steps(db, run, earlier) if key not in seeds]
+            entities = [(key, t) for key, t in _typed(found) if follows(t)]
+            if step.types:
+                entities = [(key, t) for key, t in entities if t in step.types]
+            if len(entities) > run.max_entities:
+                entities = entities[: run.max_entities]
+                run.capped = "entities"
+            run.discovered += len(entities)
+        plan = plan_step(
+            step,
+            number,
+            entities,
+            registry,
+            allow_person_entities=case.allow_person_entities,
+            allow_site_visits=case.allow_site_visits,
+            planned=planned,
+        )
+        items = plan.items
+        room = run.max_jobs - len(run.plan)
+        if len(items) > room:
+            items = items[: max(room, 0)]
+            run.capped = "jobs"
+        run.skipped += sum(plan.skipped.values())
+        if items:
+            # A new list, so the JSON column is written.
+            run.plan = [*run.plan, *items]
+            return len(items)
+    return 0
+
+
 def _end(run: ScanRun, status: RunStatus, reason: str | None = None) -> None:
     run.status = status.value
     run.finished_at = clock.utcnow()
@@ -391,6 +545,21 @@ async def release(
         for run in runs:
             if run.pivot:
                 await expand(db, run, registry)
+            if (
+                run.is_pattern
+                and run.released >= run.total
+                and run.step + 1 < len(run.pattern_steps)
+                and run.capped != "jobs"
+                and await _active_in_run(db, run.id) == 0
+            ):
+                case = await jobs.lock_case_for_job(db, run.case_id)
+                if case is None or not jobs.case_is_open(case):
+                    _end(run, RunStatus.STOPPED, "case_not_open")
+                    continue
+                if not await jobs.requester_may_run(db, run.case_id, user_id):
+                    _end(run, RunStatus.STOPPED, "requester_not_allowed")
+                    continue
+                await advance(db, run, case, registry)
             if run.released < run.total:
                 case = await jobs.lock_case_for_job(db, run.case_id)
                 if not jobs.case_is_open(case):
@@ -417,6 +586,7 @@ async def release(
                     use_cache=run.use_cache,
                     run_id=run.id,
                     pivot_depth=int(item.get("depth", 0)) if run.pivot else None,
+                    run_step=int(item.get("step", 0)) if run.is_pattern else None,
                 )
                 db.add(job)
                 await db.flush()
@@ -603,6 +773,7 @@ __all__ = [
     "RunFinishedError",
     "RunNotFoundError",
     "TooManyRunsError",
+    "advance",
     "cancel_run",
     "create_run",
     "enqueue",
@@ -610,8 +781,10 @@ __all__ = [
     "get_run",
     "job_counts",
     "list_runs",
+    "pattern_profile",
     "pivots_through",
     "plan_run",
+    "plan_step",
     "release",
     "release_and_enqueue",
     "stop_orphaned_runs",
