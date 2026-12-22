@@ -126,14 +126,15 @@ beforeEach(() => {
       removeEventListener: vi.fn(),
     })),
   );
-  // jsdom has no pointer capture (OrbitControls uses it).
+  // OrbitControls captures the pointer. jsdom 31.3 has pointer capture but
+  // throws for pointers it did not see go down (fired events carry made-up
+  // ids), so capture is a no-op here, as before.
   for (const name of ["setPointerCapture", "releasePointerCapture"] as const) {
-    if (!(name in Element.prototype)) {
-      Object.defineProperty(Element.prototype, name, {
-        configurable: true,
-        value: () => undefined,
-      });
-    }
+    Object.defineProperty(Element.prototype, name, {
+      configurable: true,
+      writable: true,
+      value: () => undefined,
+    });
   }
   // WebGL 2 is "available"; the 2D minimaps get no 2D context (they skip drawing).
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(((type: string) =>
