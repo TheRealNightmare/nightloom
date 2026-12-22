@@ -130,7 +130,9 @@ Complete (0.6.0).
 - [x] Multilingual entity extraction (including Bangla): find entities in pasted text by rules and, optionally, with AI; you tick what is added
 - [x] Release v0.6 ([0.6.0](../CHANGELOG.md#060---2026-12-13))
 
-## Next: M7 — Evidence and interoperability
+## M7 — Evidence and interoperability — done (0.7.0)
+
+Complete (0.7.0), except pushing to OpenCTI, which moved to M8.
 
 - [x] Evidence capture with hashes (0.3.0 keeps screenshots as evidence named by their SHA-256)
   - [x] Uploaded files kept as evidence, checked by type and named by their SHA-256
@@ -142,13 +144,14 @@ Complete (0.6.0).
   - [x] STIX 2.1 import, reviewed before anything is added
   - [x] MISP event export: one event, every entity an attribute (never for IDS), relationships in its report
   - [x] PDF case report
-- [ ] Integrations
+- [x] Integrations
   - [x] Signed webhooks per case (JSON, Slack, Discord): certificate alerts, ended runs, scheduled runs that changed something
   - [x] Push a case to MISP over its API: admins connect servers, owners push the export's event, which later pushes update
-  - [ ] Push a case to OpenCTI over its API
+- [x] Release v0.7 ([0.7.0](../CHANGELOG.md#070---2026-12-22))
 
-## M8 — Community
+## Next: M8 — Community
 
+- [ ] Push a case to OpenCTI over its API (from M7; until then, export STIX 2.1 and import it in OpenCTI)
 - [ ] Collaboration
 - [ ] Browser extension
 - [ ] Shuttle registry
