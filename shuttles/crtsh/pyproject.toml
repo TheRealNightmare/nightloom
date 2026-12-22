@@ -7,10 +7,10 @@ requires-python = ">=3.12"
 license = "Apache-2.0"
 dependencies = [
     "cryptography>=50.0.2",
-    "httpx>=0.28.1",
+    "httpx>=0.29.0",
     "nightloom-core",
     "nightloom-sdk",
-    "pydantic>=2.14.3",
+    "pydantic>=2.14.4",
 ]
 
 [project.entry-points."nightloom.shuttles"]
@@ -18,7 +18,7 @@ crtsh = "nightloom_shuttle_crtsh:CrtShShuttle"
 crtsh-keyword = "nightloom_shuttle_crtsh:CrtShKeywordShuttle"
 
 [build-system]
-requires = ["uv_build>=0.13.0,<0.14.0"]
+requires = ["uv_build>=0.13.9,<0.14.0"]
 build-backend = "uv_build"
 
 [tool.uv.sources]
