@@ -118,6 +118,14 @@ class Settings(BaseSettings):
     # local models.
     ai_local_urls: str = ""
 
+    # --- webhooks (see nightloom_api.webhooks) ---
+    # Nightloom's address as people open it (e.g. "https://nightloom.example.org"),
+    # for links in webhook events; empty: the links are paths ("/cases/…").
+    public_url: str = ""
+    # Let case owners send webhooks to private addresses and plain HTTP (a
+    # receiver on the same network, such as n8n). Off: public HTTPS only.
+    webhooks_allow_private: bool = False
+
     @field_validator("ai_secret", mode="before")
     @classmethod
     def _blank_ai_secret(cls, value: object) -> object:

@@ -47,6 +47,9 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "pattern.create": "Pattern saved",
   "pattern.update": "Pattern changed",
   "pattern.delete": "Pattern deleted",
+  "webhook.create": "Webhook added",
+  "webhook.update": "Webhook changed",
+  "webhook.delete": "Webhook deleted",
   "scan_run.create": "Profile run started",
   "scan_run.cancel": "Profile run cancelled",
   "scan_schedule.create": "Profile run scheduled",
@@ -227,6 +230,12 @@ export function describeAuditEvent(event: AuditEvent, users: readonly User[] = [
       return `changed the pattern ${text(details["name"]) ?? ""}`.trimEnd();
     case "pattern.delete":
       return `deleted the pattern ${text(details["name"]) ?? ""}`.trimEnd();
+    case "webhook.create":
+      return `added a webhook to ${text(details["host"]) ?? "a URL"}`;
+    case "webhook.update":
+      return `changed the webhook to ${text(details["host"]) ?? "a URL"}`;
+    case "webhook.delete":
+      return `deleted the webhook to ${text(details["host"]) ?? "a URL"}`;
     case "scan_run.create":
     case "scan_run.cancel":
     case "scan_schedule.create":

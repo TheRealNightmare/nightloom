@@ -23,7 +23,8 @@ import nightloom_api.layouts.models
 import nightloom_api.monitoring.models
 import nightloom_api.ownership.models
 import nightloom_api.scans.models
-import nightloom_api.views.models  # noqa: F401
+import nightloom_api.views.models
+import nightloom_api.webhooks.models  # noqa: F401
 from nightloom_api.config import get_settings
 from nightloom_api.infra.db import Base
 

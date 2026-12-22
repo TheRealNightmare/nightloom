@@ -113,6 +113,7 @@ from nightloom_worker.runner import (
     reap_stale_jobs,
     run_job,
 )
+from nightloom_worker.webhooks import Deliverer
 
 logger = logging.getLogger(__name__)
 
@@ -833,6 +834,7 @@ class Reaper(threading.Thread):
 
 
 _reaper: Reaper | None = None
+_deliverer: Deliverer | None = None
 
 
 @worker_ready.connect
@@ -842,11 +844,18 @@ def _start_reaper(sender: Any = None, **_: Any) -> None:
         _reaper = Reaper(get_settings(), hostname=getattr(sender, "hostname", None))
         _reaper.start()
         logger.info("Reaper started (every %.0f s).", REAP_INTERVAL_SECONDS)
+    global _deliverer  # one webhook sender per worker process
+    if _deliverer is None:
+        _deliverer = Deliverer(get_settings())
+        _deliverer.start()
 
 
 @worker_shutdown.connect
 def _stop_reaper(**_: Any) -> None:
-    global _reaper
+    global _reaper, _deliverer
     if _reaper is not None:
         _reaper.stop()
         _reaper = None
+    if _deliverer is not None:
+        _deliverer.stop()
+        _deliverer = None

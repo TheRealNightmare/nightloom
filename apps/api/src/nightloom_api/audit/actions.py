@@ -84,6 +84,10 @@ class AuditAction(StrEnum):
     AI_SUMMARY_CREATE = "ai_summary.create"
     AI_AGENT_ASK = "ai_agent.ask"
     AI_EXTRACTION_CREATE = "ai_extraction.create"
+    # Webhooks: case owners add, change (events, format, paused, secret) and delete them.
+    WEBHOOK_CREATE = "webhook.create"
+    WEBHOOK_UPDATE = "webhook.update"
+    WEBHOOK_DELETE = "webhook.delete"
     EVIDENCE_UPLOAD = "evidence.upload"
     EVIDENCE_REMOVE = "evidence.remove"
     EVIDENCE_EXPORT = "evidence.export"
@@ -109,6 +113,7 @@ class TargetType(StrEnum):
     SCAN_PROFILE = "scan_profile"
     SCAN_RUN = "scan_run"
     PATTERN = "pattern"
+    WEBHOOK = "webhook"
     SCAN_SCHEDULE = "scan_schedule"
     OWNERSHIP = "ownership"
     CT_WATCH = "ct_watch"
