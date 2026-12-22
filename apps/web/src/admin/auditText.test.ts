@@ -119,6 +119,7 @@ describe("describeAuditEvent", () => {
     [ev("case.export", { format: "graphml" }), "exported the graph as GRAPHML"],
     [ev("case.export", { format: "stix" }), "exported the graph as STIX"],
     [ev("case.export", { format: "pdf" }), "exported the graph as PDF"],
+    [ev("case.export", { format: "misp" }), "exported the graph as MISP"],
     [
       ev("case.import", { format: "stix", entities: 3, relationships: 1 }),
       "imported 3 entities and 1 relationship from a STIX bundle",

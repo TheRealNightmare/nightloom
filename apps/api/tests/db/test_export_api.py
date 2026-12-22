@@ -23,6 +23,7 @@ from export_checks import (
     read_json,
     read_zip,
     validate_graphml,
+    validate_misp,
     validate_stix,
 )
 from nightloom_api.audit.models import AuditEvent
@@ -53,7 +54,7 @@ REASON = "Handing the findings to the owner's security team."
 PERSON_VALUES = ("alice@example.net", "Alice Example", "alice example")
 FILENAME = re.compile(
     r'^attachment; filename="nightloom-example-exposure-review-\d{8}T\d{6}Z'
-    r'\.(json|graphml|zip|stix\.json|pdf)"$'
+    r'\.(json|graphml|zip|stix\.json|pdf|misp\.json)"$'
 )
 
 
@@ -300,6 +301,24 @@ async def test_stix_export_is_a_valid_bundle(world: World) -> None:
     report = next(obj for obj in bundle["objects"] if obj["type"] == "report")
     assert report["name"] == "Example exposure review"
     assert len(report["object_refs"]) == 8
+
+
+async def test_misp_export_is_a_valid_event(world: World) -> None:
+    response = await export(world.clients["viewer"], world.case_id, "misp")
+
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"].startswith("application/json")
+    assert response.headers["content-disposition"].endswith('.misp.json"')
+    assert_download_headers(response)
+    assert_no_person_data(response.content)
+    event = validate_misp(response.content)
+    assert event["info"] == "Example exposure review"
+    assert event["distribution"] == "0"
+    types = sorted(item["type"] for item in event["Attribute"])
+    # The organization and the two redacted entities are text.
+    assert types == ["domain", "text", "text", "text", "url"]
+    assert sum(item["value"].startswith("redacted:") for item in event["Attribute"]) == 2
+    assert "3 relationships, by type:" in event["EventReport"][0]["content"]
 
 
 async def test_csv_export_zip(world: World) -> None:

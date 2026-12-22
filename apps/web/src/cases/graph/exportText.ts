@@ -13,6 +13,10 @@ export const FORMAT_LABELS: Readonly<Record<ExportFormat, { label: string; hint:
     label: "STIX 2.1",
     hint: "A STIX bundle for threat-intelligence platforms such as OpenCTI or MISP.",
   },
+  misp: {
+    label: "MISP event",
+    hint: "One MISP event to import into MISP: every entity as an attribute, never marked for IDS, relationships in its report.",
+  },
 };
 
 export const REDACTION_NOTE =

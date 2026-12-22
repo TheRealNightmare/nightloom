@@ -326,6 +326,22 @@ describe("export", () => {
     expect(screen.getByText("Your STIX 2.1 export is downloading.")).toBeVisible();
   });
 
+  it("exports a MISP event", async () => {
+    const start = vi.spyOn(downloader, "start").mockImplementation(() => undefined);
+    api.on("GET", checkPath("format=misp"), () => json(COUNTS));
+    const { user, dialog } = await openExport("viewer");
+
+    const event = dialog.getByRole("radio", { name: /MISP event/ });
+    expect(event).toHaveAccessibleName(/never marked for IDS/);
+    await user.click(event);
+    await user.click(dialog.getByRole("button", { name: "Download" }));
+
+    await waitFor(() => {
+      expect(start).toHaveBeenCalledWith(`/api/v1${path}/export?format=misp`);
+    });
+    expect(screen.getByText("Your MISP event export is downloading.")).toBeVisible();
+  });
+
   it("lets owners include person data with a reason", async () => {
     const start = vi.spyOn(downloader, "start").mockImplementation(() => undefined);
     const query = "format=csv&include_person_data=true&reason=For+the+owner%27s+review";

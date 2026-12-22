@@ -20,6 +20,8 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 from xml.sax.saxutils import escape, quoteattr
 
+from nightloom_api.export.misp import MEDIA_TYPE as MISP_MEDIA_TYPE
+from nightloom_api.export.misp import misp_chunks
 from nightloom_api.export.redaction import REDACTED_VALUE, ExportEntity, ExportRelationship
 from nightloom_api.export.stix import MEDIA_TYPE as STIX_MEDIA_TYPE
 from nightloom_api.export.stix import stix_chunks
@@ -41,6 +43,7 @@ class ExportFormat(StrEnum):
     CSV = "csv"
     STIX = "stix"
     PDF = "pdf"
+    MISP = "misp"
 
 
 # File extension and media type of each format's download.
@@ -50,6 +53,7 @@ EXTENSIONS = {
     ExportFormat.CSV: "zip",
     ExportFormat.STIX: "stix.json",
     ExportFormat.PDF: "pdf",
+    ExportFormat.MISP: "misp.json",
 }
 MEDIA_TYPES = {
     ExportFormat.JSON: "application/json",
@@ -57,6 +61,7 @@ MEDIA_TYPES = {
     ExportFormat.CSV: "application/zip",
     ExportFormat.STIX: STIX_MEDIA_TYPE,
     ExportFormat.PDF: "application/pdf",
+    ExportFormat.MISP: MISP_MEDIA_TYPE,
 }
 
 
@@ -541,4 +546,5 @@ WRITERS = {
     ExportFormat.CSV: csv_zip_chunks,
     ExportFormat.STIX: stix_chunks,
     ExportFormat.PDF: pdf_chunks,
+    ExportFormat.MISP: misp_chunks,
 }

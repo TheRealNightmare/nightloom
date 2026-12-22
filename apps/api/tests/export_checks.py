@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Any
 
 from lxml import etree
+from pymisp import MISPEvent
+from pymisp.abstract import AbstractMISP
 from stix2validator import ValidationOptions, validate_parsed_json
 
 from nightloom_api.export.formats import GRAPHML_NAMESPACE
@@ -108,3 +110,40 @@ def validate_stix(data: bytes) -> dict[str, Any]:
     problems = [str(e) for e in result.errors] + [str(w) for w in result.warnings if not allowed(w)]
     assert result.is_valid and not problems, "\n".join(problems)
     return bundle
+
+
+_ATTRIBUTE_REF = re.compile(r"@\[attribute\]\(([0-9a-f-]{36})\)")
+
+
+def validate_misp(data: bytes) -> dict[str, Any]:
+    """Parse a MISP event, load it with PyMISP and check it as MISP would.
+
+    PyMISP's bundled JSON schema predates ``first_seen``/``last_seen`` and
+    event reports, so the checks are: PyMISP's own model loads it; every
+    attribute's type is a MISP type allowed in its category; ``to_ids`` is
+    off everywhere; no two attributes share type and value; every
+    ``@[attribute](uuid)`` in a report names an attribute of the event.
+    Returns the ``Event`` object.
+    """
+    document: dict[str, Any] = json.loads(data)
+    assert set(document) == {"Event"}
+    event = MISPEvent()
+    event.load(data.decode())
+    describe = AbstractMISP().describe_types
+    mappings: dict[str, list[str]] = describe["category_type_mappings"]
+    attributes = document["Event"]["Attribute"]
+    assert len(event.attributes) == len(attributes)
+    seen: set[tuple[str, str]] = set()
+    for item in attributes:
+        assert item["type"] in describe["types"], item
+        assert item["type"] in mappings[item["category"]], item
+        assert item["to_ids"] is False, item
+        assert item["first_seen"] <= item["last_seen"], item
+        assert (item["type"], item["value"]) not in seen, item
+        seen.add((item["type"], item["value"]))
+    uuids = {item["uuid"] for item in attributes}
+    assert len(uuids) == len(attributes)
+    for report in event.event_reports:
+        assert set(_ATTRIBUTE_REF.findall(report.content)) <= uuids
+    found: dict[str, Any] = document["Event"]
+    return found
