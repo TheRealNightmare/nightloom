@@ -1,4 +1,4 @@
-"""ORM models for scan profiles, scan runs and scheduled runs."""
+"""ORM models for scan profiles, patterns, scan runs and scheduled runs."""
 
 import uuid
 from datetime import datetime
@@ -40,6 +40,37 @@ class ScanProfile(Base):
 
     def __repr__(self) -> str:
         return f"ScanProfile(id={self.id!s})"
+
+
+class PatternRow(Base):
+    """A pattern a user saved (the built-in ones live in code, see .patterns).
+
+    ``steps`` is ``[{"shuttles": [...], "on": "start" | "previous" | "found",
+    "types": [...]}, ...]``. Deleted with its owner.
+    """
+
+    __tablename__ = "patterns"
+    __table_args__ = (
+        Index("uq_patterns_owner_id_lower_name", "owner_id", text("lower(name)"), unique=True),
+        Index("ix_patterns_shared", "shared", postgresql_where=text("shared")),
+        CheckConstraint("jsonb_array_length(steps) BETWEEN 1 AND 5", name="step_count"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(Text)
+    description: Mapped[str] = mapped_column(Text, server_default=text("''"))
+    steps: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    shared: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, onupdate=_now, server_default=func.now()
+    )
+
+    def __repr__(self) -> str:
+        return f"PatternRow(id={self.id!s})"
 
 
 class RunStatus(StrEnum):
@@ -105,8 +136,14 @@ class ScanRun(Base):
     # Entity keys already planned (seeds included), and how many new ones a pivot found.
     seen: Mapped[list[str]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
     discovered: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
-    # Which limit a pivot reached, if any: "jobs" or "entities".
+    # Which limit a pivot or a pattern reached, if any: "jobs" or "entities".
     capped: Mapped[str | None] = mapped_column(Text)
+    # A pattern run: the pattern's steps when it started (see .patterns.Step),
+    # and the step whose jobs are planned last (0-based). Empty for a profile run.
+    pattern_steps: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, server_default=text("'[]'::jsonb")
+    )
+    step: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, server_default=func.now()
     )
@@ -115,6 +152,10 @@ class ScanRun(Base):
     @property
     def total(self) -> int:
         return len(self.plan)
+
+    @property
+    def is_pattern(self) -> bool:
+        return bool(self.pattern_steps)
 
     def __repr__(self) -> str:
         return f"ScanRun(id={self.id!s}, status={self.status})"

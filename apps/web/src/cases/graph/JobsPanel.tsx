@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { runLabel, type ScanRun } from "../../api/scans";
 import { isActive, type Job, type JobStatus } from "../../api/shuttles";
 import { RelativeTime } from "../RelativeTime";
+import { patternCappedText, patternRunText } from "./patternText";
 import {
   describeJobError,
   elapsedMs,
@@ -227,8 +228,9 @@ function RunRow({
   const [error, setError] = useState<string | null>(null);
   const label = runLabel(run);
   const done = run.jobs.succeeded + run.jobs.failed + run.jobs.cancelled;
-  const pivot = pivotText(run);
-  const capped = pivotCappedText(run);
+  // "Pivot · …" or "Pattern · step 2 of 3", and which limit it reached.
+  const pivot = pivotText(run) ?? patternRunText(run);
+  const capped = patternCappedText(run) ?? pivotCappedText(run);
   const cancel = () => {
     if (!onCancelRun) return;
     setCancelling(true);

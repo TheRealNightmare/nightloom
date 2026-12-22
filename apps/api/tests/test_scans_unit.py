@@ -4,9 +4,10 @@ from typing import Any
 
 import pytest
 
-from nightloom_api.scans import profiles
+from nightloom_api.scans import patterns, profiles
+from nightloom_api.scans.patterns import Step, StepInput
 from nightloom_api.scans.profiles import BUILT_IN_PROFILES, Profile, ProfileError
-from nightloom_api.scans.service import plan_run
+from nightloom_api.scans.service import plan_run, plan_step
 from nightloom_core.entities import EntityType, Sensitivity
 from nightloom_core.relationships import RelationType
 from nightloom_sdk import EntityInput, Finding, Mode, Shuttle, ShuttleContext, ShuttleMeta
@@ -183,3 +184,43 @@ def test_visits_are_planned_only_where_allowed() -> None:
     )
     assert [item["shuttle"] for item in allowed.items] == ["domains", "visit"]
     assert profiles.accepted_types(visiting, REGISTRY) == [EntityType.DOMAIN]
+
+
+def test_built_in_patterns_pass_their_own_checks() -> None:
+    registry = default_registry()
+    assert len({pattern.id for pattern in patterns.BUILT_IN_PATTERNS}) == 3
+    for pattern in patterns.BUILT_IN_PATTERNS:
+        assert patterns.check_steps(pattern.steps, registry) == pattern.steps, pattern.id
+        assert patterns.missing_shuttles(pattern, registry) == []
+        assert pattern.built_in and pattern.shared
+        assert len(pattern.name) <= patterns.NAME_MAX_LENGTH
+        assert len(pattern.description) <= patterns.DESCRIPTION_MAX_LENGTH
+    starts = {p.id: patterns.input_types(p, registry) for p in patterns.BUILT_IN_PATTERNS}
+    assert starts == {
+        "domain-to-infrastructure": [EntityType.DOMAIN],
+        "address-neighbourhood": [EntityType.ASN, EntityType.IP_ADDRESS, EntityType.NETBLOCK],
+        "organization-code-exposure": [EntityType.ORGANIZATION],
+    }
+
+
+def test_pattern_steps_keep_found_people_out() -> None:
+    assert patterns.follows(EntityType.REPOSITORY)
+    assert patterns.follows(EntityType.ORGANIZATION)
+    assert not patterns.follows(EntityType.EMAIL)
+    assert not patterns.follows(EntityType.USERNAME)
+    step = Step(("domains",), StepInput.FOUND, (EntityType.DOMAIN,))
+    plan = plan_step(
+        step,
+        1,
+        [
+            ("domain:a.example.org", EntityType.DOMAIN),
+            ("ip_address:192.0.2.1", EntityType.IP_ADDRESS),
+        ],
+        ShuttleRegistry([Domains]),
+        allow_person_entities=True,
+        allow_site_visits=True,
+        planned={("domains", "domain:b.example.org")},
+    )
+    # The address is not of the step's type: left out without counting.
+    assert plan.items == [{"shuttle": "domains", "entity_key": "domain:a.example.org", "step": 1}]
+    assert not plan.skipped

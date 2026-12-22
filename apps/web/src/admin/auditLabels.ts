@@ -44,6 +44,9 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "scan_profile.create": "Scan profile created",
   "scan_profile.update": "Scan profile changed",
   "scan_profile.delete": "Scan profile deleted",
+  "pattern.create": "Pattern saved",
+  "pattern.update": "Pattern changed",
+  "pattern.delete": "Pattern deleted",
   "scan_run.create": "Profile run started",
   "scan_run.cancel": "Profile run cancelled",
   "scan_schedule.create": "Profile run scheduled",
@@ -218,6 +221,12 @@ export function describeAuditEvent(event: AuditEvent, users: readonly User[] = [
       return `changed the scan profile ${text(details["name"]) ?? ""}`.trimEnd();
     case "scan_profile.delete":
       return `deleted the scan profile ${text(details["name"]) ?? ""}`.trimEnd();
+    case "pattern.create":
+      return `saved the pattern ${text(details["name"]) ?? ""}`.trimEnd();
+    case "pattern.update":
+      return `changed the pattern ${text(details["name"]) ?? ""}`.trimEnd();
+    case "pattern.delete":
+      return `deleted the pattern ${text(details["name"]) ?? ""}`.trimEnd();
     case "scan_run.create":
     case "scan_run.cancel":
     case "scan_schedule.create":

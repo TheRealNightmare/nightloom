@@ -50,6 +50,10 @@ class AuditAction(StrEnum):
     SCAN_PROFILE_CREATE = "scan_profile.create"
     SCAN_PROFILE_UPDATE = "scan_profile.update"
     SCAN_PROFILE_DELETE = "scan_profile.delete"
+    # Patterns: analysts and admins save their own; admins may delete shared ones.
+    PATTERN_CREATE = "pattern.create"
+    PATTERN_UPDATE = "pattern.update"
+    PATTERN_DELETE = "pattern.delete"
     SCAN_RUN_CREATE = "scan_run.create"
     SCAN_RUN_CANCEL = "scan_run.cancel"
     SCAN_SCHEDULE_CREATE = "scan_schedule.create"
@@ -104,6 +108,7 @@ class TargetType(StrEnum):
     VIEW = "view"
     SCAN_PROFILE = "scan_profile"
     SCAN_RUN = "scan_run"
+    PATTERN = "pattern"
     SCAN_SCHEDULE = "scan_schedule"
     OWNERSHIP = "ownership"
     CT_WATCH = "ct_watch"

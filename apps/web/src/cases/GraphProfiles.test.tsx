@@ -1,5 +1,5 @@
 /**
- * Profile runs from the case Graph tab: "Run a profile" for one entity or a
+ * Profile runs from the case Graph tab: "Run a profile or pattern" for one entity or a
  * selection, and runs grouped in the Jobs panel with progress and Cancel run.
  */
 import { act, screen, waitFor, within } from "@testing-library/react";
@@ -66,7 +66,8 @@ async function openGraph(options: ServeOptions = {}) {
 }
 
 const details = () => screen.getByRole("complementary", { name: "Details" });
-const profileSection = () => within(details()).getByRole("region", { name: "Run a profile" });
+const profileSection = () =>
+  within(details()).getByRole("region", { name: "Run a profile or pattern" });
 const runsBody = () =>
   JSON.parse(api.callsTo("POST", `${path}/scan-runs`).at(-1)?.init.body as string) as unknown;
 
@@ -92,7 +93,7 @@ describe("Run a profile", () => {
     await openGraph();
     await select(apex.key);
     const section = await waitFor(profileSection);
-    const picker = within(section).getByRole("combobox", { name: "Profile" });
+    const picker = within(section).getByRole("combobox", { name: "Profile or pattern" });
     // Exposure check has no Shuttle for domains.
     expect(
       within(picker)
@@ -119,6 +120,68 @@ describe("Run a profile", () => {
       entity_keys: [apex.key],
       fresh: true,
     });
+  });
+
+  it("runs a pattern, step by step", async () => {
+    api.on("GET", "/patterns", () =>
+      json([
+        {
+          id: "domain-to-infrastructure",
+          name: "Domain to infrastructure",
+          description: "DNS, then what it finds.",
+          steps: [
+            { shuttles: ["dns", "crtsh"], on: "start", types: ["domain"] },
+            { shuttles: ["internetdb"], on: "found", types: ["ip_address"] },
+          ],
+          built_in: true,
+          shared: true,
+          owner_id: null,
+          owner_name: null,
+          mine: false,
+          input_types: ["domain"],
+          missing_shuttles: [],
+          updated_at: null,
+        },
+      ]),
+    );
+    const started = makeRun({
+      profile_id: "domain-to-infrastructure",
+      profile_name: "Domain to infrastructure",
+      entities: 1,
+      total: 2,
+      released: 2,
+      waiting: 0,
+      skipped: 0,
+      pattern: true,
+      steps: 2,
+      step: 0,
+    });
+    api.on("POST", `${path}/scan-runs`, () => json(started, 201));
+    await openGraph({ overrides: { allow_auto_pivot: true } });
+    await select(apex.key);
+    const section = await waitFor(profileSection);
+    const picker = within(section).getByRole("combobox", { name: "Profile or pattern" });
+    await waitFor(() => {
+      expect(within(picker).getByRole("option", { name: "Domain to infrastructure" })).toBeTruthy();
+    });
+    expect(within(picker).getByRole("group", { name: "Patterns" })).toBeTruthy();
+    await userEvent.selectOptions(picker, "pattern:domain-to-infrastructure");
+    const steps = within(section).getByRole("list", { name: "Steps" });
+    expect(
+      within(steps)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "on the starting entities (domains): dnscrtsh",
+      "on what step 1 found (IP addresses): internetdb",
+    ]);
+    // A pattern runs once and never pivots.
+    expect(within(section).queryByRole("combobox", { name: "Repeat" })).toBeNull();
+    expect(within(section).queryByRole("button", { name: "Pivot from here" })).toBeNull();
+    await userEvent.click(within(section).getByRole("button", { name: "Run on example.org" }));
+    expect(runsBody()).toEqual({ pattern_id: "domain-to-infrastructure", entity_keys: [apex.key] });
+    const jobs = screen.getByRole("region", { name: "Jobs" });
+    expect(await within(jobs).findByText("Pattern · step 1 of 2")).toBeVisible();
   });
 
   it("lets owners repeat a profile run daily or weekly instead", async () => {
@@ -158,7 +221,7 @@ describe("Run a profile", () => {
     await select(apex.key, www.key, ip.key);
     expect(within(details()).getByRole("heading", { name: "3 entities selected" })).toBeVisible();
     const section = await waitFor(profileSection);
-    const picker = within(section).getByRole("combobox", { name: "Profile" });
+    const picker = within(section).getByRole("combobox", { name: "Profile or pattern" });
     expect(within(picker).getAllByRole("option")).toHaveLength(2);
     await userEvent.selectOptions(picker, "Exposure check");
     await userEvent.click(within(section).getByRole("button", { name: "Run on 3 entities" }));
@@ -234,7 +297,9 @@ describe("Run a profile", () => {
     await openGraph({ role: "viewer" });
     await select(apex.key);
     await within(details()).findByRole("heading", { level: 2 });
-    expect(within(details()).queryByRole("region", { name: "Run a profile" })).toBeNull();
+    expect(
+      within(details()).queryByRole("region", { name: "Run a profile or pattern" }),
+    ).toBeNull();
   });
 });
 

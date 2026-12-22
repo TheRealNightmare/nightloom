@@ -19,9 +19,10 @@ from nightloom_api.cases.models import Case, CaseMember
 from nightloom_api.infra import Infra
 from nightloom_api.jobs import service as jobs_service
 from nightloom_api.jobs.models import Job, JobStatus
-from nightloom_api.scans import profiles
+from nightloom_api.scans import patterns, profiles
 from nightloom_api.scans import service as scans
-from nightloom_api.scans.models import ScanProfile, ScanRun
+from nightloom_api.scans.models import PatternRow, ScanProfile, ScanRun
+from nightloom_api.scans.patterns import Pattern, Step, StepInput
 from nightloom_api.scans.profiles import Profile
 from nightloom_core.entities import EntityType, Sensitivity
 from nightloom_core.relationships import RelationType
@@ -97,7 +98,13 @@ class FanOut(_Nothing):
     meta = _meta("fan-out", pivots=False)
 
 
-REGISTRY = ShuttleRegistry([RegistrableDomain, Lookup, Addresses, StaffEmails, ActiveScan, FanOut])
+class Visitor(_Nothing):
+    meta = _meta("visitor", mode=Mode.VISIT)
+
+
+REGISTRY = ShuttleRegistry(
+    [RegistrableDomain, Lookup, Addresses, StaffEmails, ActiveScan, FanOut, Visitor]
+)
 PROFILE = Profile(id="test", name="Test", description="", shuttles=("lookup",), built_in=False)
 
 
@@ -717,6 +724,302 @@ async def test_at_most_fifty_custom_profiles(world: World) -> None:
     assert "Delete one first" in response.text
 
 
+# --- patterns --------------------------------------------------------------------------------
+
+PATTERN = Pattern(
+    id="pattern-test",
+    name="Domain then addresses",
+    description="",
+    steps=(
+        Step(("lookup",), StepInput.START),
+        Step(("addresses",), StepInput.PREVIOUS, (EntityType.IP_ADDRESS,)),
+        Step(("lookup",), StepInput.FOUND, (EntityType.DOMAIN,)),
+    ),
+    built_in=False,
+)
+
+
+async def _new_pattern_run(world: World, pattern: Pattern = PATTERN) -> ScanRun:
+    user = world.users["editor"]
+    plan = scans.plan_step(
+        pattern.steps[0],
+        0,
+        [(SEED, EntityType.DOMAIN)],
+        REGISTRY,
+        allow_person_entities=False,
+        allow_site_visits=False,
+    )
+    async with world.infra.sessionmaker() as db:
+        return await scans.create_run(
+            db,
+            case=await world.case(),
+            profile=scans.pattern_profile(pattern),
+            plan=plan,
+            entities=1,
+            user=user,
+            actor=Actor.for_user(user, None),
+            use_cache=True,
+            seeds=[SEED],
+            pattern=pattern,
+        )
+
+
+async def test_a_pattern_runs_its_steps_on_what_came_before(world: World) -> None:
+    run = await _new_pattern_run(world)
+    assert (run.is_pattern, run.step, run.max_jobs, run.max_entities) == (True, 0, 200, 100)
+    assert run.plan == [{"shuttle": "lookup", "entity_key": SEED, "step": 0}]
+    assert run.profile_shuttles == ["lookup", "addresses"]
+    await world.release()
+    [seed_job] = await world.jobs(run.id)
+    assert seed_job.run_step == 0
+    await _found(
+        world,
+        seed_job.id,
+        [
+            SEED,
+            "domain:www.example.org",
+            "ip_address:192.0.2.10",
+            "email:alex@example.org",
+            "organization:example inc",
+        ],
+    )
+    # Step 2: addresses on what step 1 found, of its type only.
+    assert len(await world.release()) == 1
+    second = await world.run(run.id)
+    assert (second.step, second.discovered) == (1, 1)
+    assert second.plan[1:] == [
+        {"shuttle": "addresses", "entity_key": "ip_address:192.0.2.10", "step": 1}
+    ]
+    jobs = {job.input_key: job for job in await world.jobs(run.id)}
+    assert jobs["ip_address:192.0.2.10"].run_step == 1
+    assert (await world.run(run.id)).status == "running"
+
+    # Step 3: lookup on the domains every earlier step found (never the seed again).
+    await _found(world, jobs["ip_address:192.0.2.10"].id, ["domain:net.example.org"])
+    assert len(await world.release()) == 2
+    third = await world.run(run.id)
+    assert third.step == 2
+    assert [item["entity_key"] for item in third.plan[2:]] == [
+        "domain:www.example.org",
+        "domain:net.example.org",
+    ]
+    for job in await world.jobs(run.id):
+        if job.status == JobStatus.QUEUED:
+            await _found(world, job.id, ["domain:deeper.example.org"])
+    assert await world.release() == []
+    done = await world.run(run.id)
+    assert (done.status, done.total, done.discovered, done.capped) == ("finished", 4, 3, None)
+    body = (
+        await world.clients["viewer"].get(f"{PREFIX}/cases/{world.case_id}/scan-runs/{run.id}")
+    ).json()
+    assert (body["pattern"], body["steps"], body["step"], body["pivot"]) == (True, 3, 2, False)
+    assert body["profile_name"] == "Domain then addresses"
+    [created] = await world.events("scan_run.create")
+    assert (created.details["pattern"], created.details["steps"]) == (True, 3)
+
+
+async def test_pattern_steps_with_nothing_to_run_on_are_passed_over(world: World) -> None:
+    pattern = Pattern(
+        id="skip-test",
+        name="Skip",
+        description="",
+        steps=(
+            Step(("lookup",), StepInput.START),
+            Step(("addresses",), StepInput.PREVIOUS),
+            # Back to the starting entities: a Shuttle that fans out is fine here,
+            # and one that looks for people needs a case that allows them.
+            Step(("fan-out", "staff-emails", "lookup"), StepInput.START),
+        ),
+        built_in=False,
+    )
+    run = await _new_pattern_run(world, pattern)
+    await world.release()
+    [seed_job] = await world.jobs(run.id)
+    # A cancelled job's findings are never followed.
+    await _found(world, seed_job.id, ["ip_address:192.0.2.10"], "cancelled")
+    assert len(await world.release()) == 1
+    moved = await world.run(run.id)
+    # Step 2 found nothing; step 3 ran fan-out on the seed (lookup already did).
+    assert moved.step == 2
+    assert moved.plan[1:] == [{"shuttle": "fan-out", "entity_key": SEED, "step": 2}]
+    assert moved.skipped == 1  # staff-emails: person gate
+
+
+async def test_a_pattern_run_stops_at_its_limits_and_when_the_case_closes(world: World) -> None:
+    run = await _new_pattern_run(world)
+    async with world.infra.sessionmaker() as db:
+        await db.execute(update(ScanRun).where(ScanRun.id == run.id).values(max_entities=1))
+        await db.commit()
+    await world.release()
+    [seed_job] = await world.jobs(run.id)
+    await _found(world, seed_job.id, [f"ip_address:192.0.2.{i}" for i in range(1, 4)])
+    await world.release()
+    capped = await world.run(run.id)
+    assert (capped.capped, capped.total, capped.discovered) == ("entities", 2, 1)
+
+    other = await _new_pattern_run(world)
+    async with world.infra.sessionmaker() as db:
+        await db.execute(update(ScanRun).where(ScanRun.id == other.id).values(max_jobs=1))
+        await db.commit()
+    await world.release()
+    [seed_job] = await world.jobs(other.id)
+    await _found(world, seed_job.id, ["ip_address:192.0.2.10"])
+    assert await world.release() == []
+    full = await world.run(other.id)
+    assert (full.status, full.capped, full.total) == ("finished", "jobs", 1)
+
+    # A case closed between steps stops the run before the next step. (End the
+    # first run: two runs in progress per user.)
+    async with world.infra.sessionmaker() as db:
+        await db.execute(
+            update(ScanRun)
+            .where(ScanRun.id == run.id)
+            .values(status="cancelled", finished_at=text("now()"))
+        )
+        await db.commit()
+    third = await _new_pattern_run(world)
+    await world.release()
+    [seed_job] = await world.jobs(third.id)
+    await world.set_status("closed")
+    await _found(world, seed_job.id, ["ip_address:192.0.2.10"])
+    assert await world.release() == []
+    stopped = await world.run(third.id)
+    assert (stopped.status, stopped.stop_reason, stopped.total) == ("stopped", "case_not_open", 1)
+
+
+def _step(shuttles: list[str], on: str = "start", types: list[str] | None = None) -> dict[str, Any]:
+    return {"shuttles": shuttles, "on": on, "types": types or []}
+
+
+async def test_analysts_save_and_share_patterns(
+    world: World, make_user: UserFactory, new_client: ClientFactory
+) -> None:
+    url = f"{PREFIX}/patterns"
+    assert (await new_client().get(url)).status_code == 401
+    owner, editor, admin = world.clients["owner"], world.clients["editor"], world.clients["admin"]
+    listed = (await editor.get(url)).json()
+    assert [item["id"] for item in listed] == [p.id for p in patterns.BUILT_IN_PATTERNS]
+    assert all(item["built_in"] and item["shared"] and not item["mine"] for item in listed)
+
+    body = {
+        "name": "  Mail   then   nets ",
+        "description": "Domains, then their addresses",
+        "steps": [_step(["lookup", "lookup"]), _step(["addresses"], "previous", ["ip_address"])],
+    }
+    created = await owner.post(url, json=body, headers=csrf(owner))
+    assert created.status_code == 201, created.text
+    pattern = created.json()
+    assert (pattern["name"], pattern["shared"], pattern["mine"], pattern["built_in"]) == (
+        "Mail then nets",
+        False,
+        True,
+        False,
+    )
+    assert pattern["steps"] == [
+        {"shuttles": ["lookup"], "on": "start", "types": []},
+        {"shuttles": ["addresses"], "on": "previous", "types": ["ip_address"]},
+    ]
+    assert pattern["input_types"] == ["domain"]
+    assert pattern["owner_name"] == world.users["owner"].display_name
+    pattern_url = f"{url}/{pattern['id']}"
+
+    # Private until shared: others neither see nor change it.
+    assert pattern["id"] not in [item["id"] for item in (await editor.get(url)).json()]
+    assert (
+        await editor.patch(pattern_url, json={"name": "Mine"}, headers=csrf(editor))
+    ).status_code == 404
+    # Names are unique per owner, ignoring case; another user may use the same one.
+    clash = await owner.post(url, json={**body, "name": "mail THEN nets"}, headers=csrf(owner))
+    assert clash.status_code == 409
+    assert (await editor.post(url, json=body, headers=csrf(editor))).status_code == 201
+
+    shared = await owner.patch(pattern_url, json={"shared": True}, headers=csrf(owner))
+    assert shared.status_code == 200, shared.text
+    seen = {item["id"]: item for item in (await editor.get(url)).json()}
+    assert seen[pattern["id"]]["mine"] is False
+    refused = await editor.patch(pattern_url, json={"name": "Mine"}, headers=csrf(editor))
+    assert refused.status_code == 403
+    assert (await editor.delete(pattern_url, headers=csrf(editor))).status_code == 403
+
+    built_in = f"{url}/domain-to-infrastructure"
+    assert (
+        await owner.patch(built_in, json={"name": "Mine"}, headers=csrf(owner))
+    ).status_code == 403
+    assert (await admin.delete(built_in, headers=csrf(admin))).status_code == 403
+
+    # Admins may delete a shared pattern (moderation), recorded with its owner.
+    assert (await admin.delete(pattern_url, headers=csrf(admin))).status_code == 204
+    assert (await owner.delete(pattern_url, headers=csrf(owner))).status_code == 404
+    [deleted] = await world.events("pattern.delete")
+    assert deleted.details["owner"] == str(world.users["owner"].id)
+    created_events = await world.events("pattern.create")
+    assert created_events[0].details == {
+        "name": "Mail then nets",
+        "shared": False,
+        "steps": 2,
+        "shuttles": ["lookup", "addresses"],
+    }
+    [changed] = await world.events("pattern.update")
+    assert changed.details["changed"] == ["shared"]
+
+    # Global viewers can list and run patterns but not save them.
+    viewer = await make_user("reader@example.org", Role.VIEWER)
+    client = new_client()
+    assert (await login(client, email=viewer.email)).status_code == 200
+    assert (await client.get(url)).status_code == 200
+    assert (await client.post(url, json=body, headers=csrf(client))).status_code == 403
+
+
+async def test_pattern_steps_are_checked(world: World) -> None:
+    url = f"{PREFIX}/patterns"
+    owner = world.clients["owner"]
+    cases: list[tuple[list[dict[str, Any]], str]] = [
+        ([_step(["lookup"], "previous")], "Step 1 runs on the entities"),
+        ([_step(["active-scan"])], "active Shuttle"),
+        ([_step(["nope"])], "unknown Shuttle"),
+        ([_step(["lookup"]), _step(["visitor"], "found")], "visits the website"),
+        ([_step(["lookup"]), _step(["staff-emails"], "previous")], "looks for people"),
+        ([_step(["lookup"], types=["ip_address"])], "none of its Shuttles takes ip_address"),
+        ([_step(["lookup"])] * 6, ""),
+        ([_step([])], ""),
+    ]
+    for steps, message in cases:
+        response = await owner.post(url, json={"name": "Bad", "steps": steps}, headers=csrf(owner))
+        assert response.status_code == 422, (steps, response.text)
+        assert message in response.text
+    # Person-related and visiting Shuttles may run on the starting entities.
+    fine = await owner.post(
+        url,
+        json={
+            "name": "Fine",
+            "steps": [_step(["staff-emails", "visitor"]), _step(["fan-out"], "found")],
+        },
+        headers=csrf(owner),
+    )
+    assert fine.status_code == 201, fine.text
+
+
+async def test_at_most_fifty_patterns_each(world: World) -> None:
+    async with world.infra.sessionmaker() as db:
+        for i in range(patterns.MAX_PATTERNS_PER_USER):
+            db.add(
+                PatternRow(
+                    owner_id=world.users["owner"].id,
+                    name=f"Pattern {i}",
+                    steps=[_step(["lookup"])],
+                )
+            )
+        await db.commit()
+    owner = world.clients["owner"]
+    response = await owner.post(
+        f"{PREFIX}/patterns",
+        json={"name": "One more", "steps": [_step(["lookup"])]},
+        headers=csrf(owner),
+    )
+    assert response.status_code == 409
+    assert "Delete one first" in response.text
+
+
 # --- starting runs (needs Neo4j) -------------------------------------------------------------
 
 
@@ -860,3 +1163,51 @@ async def test_starting_a_pivot(world: World) -> None:
     assert (run["discovered"], run["depth"], run["capped"]) == (0, 0, None)
     [event] = [e for e in await world.events("scan_run.create") if e.outcome == "success"]
     assert event.details["pivot"] is True
+
+
+@pytest.mark.graph
+async def test_starting_a_pattern(world: World) -> None:
+    editor = world.clients["editor"]
+    owner = world.clients["owner"]
+    domain = await _add_entity(editor, world.case_id, "domain", "example.org")
+    url = f"{PREFIX}/cases/{world.case_id}/scan-runs"
+    private = await owner.post(
+        f"{PREFIX}/patterns",
+        json={"name": "Owner's", "steps": [_step(["lookup"])]},
+        headers=csrf(owner),
+    )
+    mine = await editor.post(
+        f"{PREFIX}/patterns",
+        json={
+            "name": "Mine",
+            "steps": [_step(["lookup", "registrable-domain"]), _step(["addresses"], "found")],
+        },
+        headers=csrf(editor),
+    )
+    assert mine.status_code == 201, mine.text
+
+    bad_bodies: list[dict[str, Any]] = [
+        {"pattern_id": "nope", "entity_keys": [domain]},
+        # Someone else's pattern that is not shared.
+        {"pattern_id": private.json()["id"], "entity_keys": [domain]},
+        {
+            "pattern_id": mine.json()["id"],
+            "profile_id": "quick-domain-recon",
+            "entity_keys": [domain],
+        },
+        {"entity_keys": [domain]},
+        {"pattern_id": mine.json()["id"], "entity_keys": [domain], "pivot": True},
+    ]
+    for body in bad_bodies:
+        response = await editor.post(url, json=body, headers=csrf(editor))
+        assert response.status_code == 422, (body, response.text)
+
+    started = await editor.post(
+        url, json={"pattern_id": mine.json()["id"], "entity_keys": [domain]}, headers=csrf(editor)
+    )
+    assert started.status_code == 201, started.text
+    run = started.json()
+    assert (run["pattern"], run["steps"], run["step"], run["total"]) == (True, 2, 0, 2)
+    assert (run["profile_id"], run["profile_name"]) == (mine.json()["id"], "Mine")
+    [event] = [e for e in await world.events("scan_run.create") if e.outcome == "success"]
+    assert (event.details["pattern"], event.details["steps"]) == (True, 2)

@@ -63,8 +63,16 @@ export interface ScanRun {
   /** New entities a pivot found and planned, and the furthest hop queued so far. */
   discovered: number;
   depth: number;
-  /** Which limit stopped a pivot from adding more: "jobs" or "entities". */
+  /** Which limit stopped a pivot or a pattern from adding more: "jobs" or "entities". */
   capped: "jobs" | "entities" | null;
+  /**
+   * A pattern run (profile_id and profile_name then name the pattern): its
+   * number of steps and the latest one planned so far (0-based). Missing from
+   * older servers.
+   */
+  pattern?: boolean;
+  steps?: number;
+  step?: number;
   created_at: string;
   finished_at: string | null;
 }
@@ -199,10 +207,12 @@ export async function deleteProfile(id: string, options: CallOptions = {}): Prom
   resetProfileCache();
 }
 
-/** POST /cases/{id}/scan-runs (editors, open case): run a profile on entities. */
+/** POST /cases/{id}/scan-runs (editors, open case): run a profile or a pattern on entities. */
 export async function createRun(
   caseId: string,
-  body: { profile_id: string; entity_keys: string[]; fresh?: boolean; pivot?: boolean },
+  body: (
+    { profile_id: string; pattern_id?: never } | { pattern_id: string; profile_id?: never }
+  ) & { entity_keys: string[]; fresh?: boolean; pivot?: boolean },
   options: CallOptions = {},
 ): Promise<ScanRun> {
   return expect(
