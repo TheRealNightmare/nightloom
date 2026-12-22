@@ -12,6 +12,11 @@ How releases are cut is described in [docs/RELEASING.md](docs/RELEASING.md).
 
 - Push to OpenCTI: admins connect OpenCTI servers (*Admin → OpenCTI*: address, API token kept encrypted with `NIGHTLOOM_AI_SECRET`, certificate check, a connection test), and case owners push a case to one of them (*Settings → Send to OpenCTI*). The pushed bundle is the STIX 2.1 export, with its redaction (person data only with a reason), limits and audit trail (`case.push`, now with `platform`); Nightloom uploads it to OpenCTI's file import, where its STIX import connector reads it. STIX IDs stay the same between pushes, so OpenCTI updates the same objects, and redacted entities keep their pseudonyms. `/api/v1/admin/opencti-servers` and `/api/v1/cases/{id}/opencti-pushes`; audit events `opencti_server.create`, `opencti_server.update` and `opencti_server.delete`; database migration `0027_opencti_servers`.
 
+### Changed
+
+- Updated images: Valkey 9.2.2, SeaweedFS 4.58, rclone 1.76.1 and cloudflared 2026.12.2 (pulled with the next `make deploy-pull`; no data changes).
+- Updated dependencies: httpx 0.29, SQLAlchemy 2.1.10, uvicorn 0.58, pydantic 2.14.4; for the web app sigma 4.1, React Router 8.5.5, Vite 8.4 and the test and lint tools. ESLint 10, TypeScript 7 and `types-aiobotocore` 3 wait for the tools that depend on them (`eslint-plugin-jsx-a11y`, `typescript-eslint`, `aioboto3`).
+
 ## [0.7.0] - 2026-12-22
 
 Evidence and interoperability. Files kept with a case now have a hash-chained chain of custody and leave in a bundle that checks itself; cases go out as STIX 2.1, a MISP event or a PDF report for people who don't use Nightloom, and come in from STIX bundles you review first; patterns chain Shuttle runs step by step; and webhooks and MISP pushes tell other tools what a case found. Every way out keeps person data redacted unless a case owner includes it with a reason.
