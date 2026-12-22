@@ -784,6 +784,68 @@ try {
   await shot(agent, "ai-agent-dark.png");
   await agent.context().close();
 
+  // Evidence: two files an analyst kept with the case, each with its chain of custody.
+  // On real time: custody events are hash-chained and keep the time they were written.
+  const evidence = await newPage(browser, "light", storageState);
+  const keep = async (filename, body, entityKey, description) => {
+    const cookies = await evidence.context().cookies(baseURL);
+    const csrf = cookies.find((cookie) => cookie.name === "nightloom_csrf")?.value ?? "";
+    const query = new URLSearchParams({ filename, description });
+    if (entityKey) query.set("entity_key", entityKey);
+    const response = await evidence.request.fetch(
+      `/api/v1/cases/${demoId}/evidence-items?${query.toString()}`,
+      {
+        method: "POST",
+        headers: { "X-CSRF-Token": csrf, "Content-Type": "application/octet-stream" },
+        data: body,
+      },
+    );
+    if (!response.ok()) throw new Error(`evidence ${filename}: ${String(response.status())}`);
+  };
+  await keep(
+    "lookalike-login.png",
+    Buffer.from(pictures[1], "base64"),
+    keys.get("examp1e.org"),
+    "The copied login page on examp1e.org, as a customer reported it.",
+  );
+  await keep(
+    "customer-report.eml",
+    Buffer.from(
+      "From: Customer Support <support@example.org>\r\n" +
+        "To: Security <security@example.org>\r\n" +
+        "Subject: Fwd: Is this your login page?\r\n" +
+        "Date: Mon, 16 Nov 2026 08:12:00 +0000\r\n\r\n" +
+        "A customer forwarded a link to https://login.examp1e.org/verify.\r\n",
+    ),
+    keys.get("examp1e.org"),
+    "The customer's email that pointed us to the lookalike.",
+  );
+  await evidence.goto(`/cases/${demoId}/evidence`);
+  await evidence.getByRole("list", { name: "Evidence" }).waitFor();
+  await evidence.getByRole("listitem", { name: "customer-report.eml" }).waitFor();
+  // The files, with the upload form scrolled out of view above them.
+  await evidence
+    .getByRole("list", { name: "Evidence" })
+    .evaluate((list) => window.scrollTo(0, list.getBoundingClientRect().top + window.scrollY - 24));
+  await shot(evidence, "evidence-light.png");
+
+  // Patterns: the built-in playbooks and one the admin saved and shared.
+  await apiCall(evidence, "POST", "/patterns", {
+    name: "Lookalike follow-up",
+    description: "Where a lookalike domain points, and who else is hosted there.",
+    shared: true,
+    steps: [
+      { shuttles: ["dns", "rdap"], on: "start", types: ["domain"] },
+      { shuttles: ["ripestat", "reverse-dns"], on: "previous", types: ["ip_address"] },
+    ],
+  });
+  await evidence.context().close();
+  const patterns = await open("dark", "/patterns");
+  await patterns.getByRole("table", { name: "Patterns" }).waitFor();
+  await patterns.getByRole("row", { name: /Lookalike follow-up/ }).waitFor();
+  await shot(patterns, "patterns-dark.png");
+  await patterns.context().close();
+
   // Finding entities in a Bangla phishing report, by the rules alone (no AI needed).
   const report =
     "সতর্কতা: ভুয়া লগইন পেজ hxxps://login.examp1e[.]org/verify থেকে চালানো হচ্ছে। " +

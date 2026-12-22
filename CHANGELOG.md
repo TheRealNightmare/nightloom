@@ -8,18 +8,47 @@ How releases are cut is described in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-22
+
+Evidence and interoperability. Files kept with a case now have a hash-chained chain of custody and leave in a bundle that checks itself; cases go out as STIX 2.1, a MISP event or a PDF report for people who don't use Nightloom, and come in from STIX bundles you review first; patterns chain Shuttle runs step by step; and webhooks and MISP pushes tell other tools what a case found. Every way out keeps person data redacted unless a case owner includes it with a reason.
+
 ### Added
+
+#### Evidence and chain of custody
 
 - Evidence: a case's *Evidence* tab keeps files with the case: PDF, images, text, CSV, JSON, email (`.eml`), HTML, Word, Excel and OpenDocument, up to 25 MB, each checked by its content as well as its name and named by its SHA-256 (a file is kept once per case). Attach a file to an entity and describe it; images open in the browser, everything else downloads, and Nightloom never opens or runs a file. Editors and owners add files, owners remove them with a reason. `/api/v1/cases/{id}/evidence-items`; audit events `evidence.upload` and `evidence.remove`; database migration `0022_evidence_custody`.
 - Chain of custody: every file, screenshots kept by a Shuttle included, has a record of who captured or added it, opened it, attached or described it, checked it and removed it, and when. The log is hash-chained like the audit log and append-only; *Check the file* compares a file with its SHA-256 and *Check the chain* shows whether any event was changed or removed. `/api/v1/cases/{id}/custody`.
 - Evidence bundles: owners download a case's evidence as one ZIP (Evidence → *Download evidence bundle…*): every file or the ones they tick, `manifest.json` with each file's SHA-256, source and the result of checking it, the case's whole chain of custody (`custody.jsonl`), `SHA256SUMS`, a README and `verify.py`, which checks the files and recomputes the chain with nothing but Python. The bundle's own SHA-256 is recorded in the chain of custody, so whoever receives it can compare. Counts against the export limit; at most 500 files and 512 MB. `/api/v1/cases/{id}/evidence-bundle`; audit event `evidence.export`.
+
+#### Import and export
+
 - STIX 2.1 export: *Export* now offers a STIX 2.1 bundle for threat-intelligence platforms such as OpenCTI and MISP. Entities become the matching STIX objects (domain names, IP addresses, URLs, email addresses, autonomous systems, certificates, software, user accounts, identities, locations), with a Nightloom extension for the other types and for provenance (first and last seen, sources, confidence, Admiralty rating). Relationships keep their types, a report lists everything, and IDs stay the same between exports so other tools merge rather than duplicate. Person data is redacted by default, as in every export. `format=stix`.
 - STIX import: *Import STIX bundle* (under *More* on the graph toolbar) reads a STIX 2.1 or 2.0 bundle from OpenCTI, MISP, another tool or a Nightloom export and shows what it holds: domains, addresses, netblocks, URLs, email addresses, AS numbers, certificates, software, accounts, organizations, people, places, and the plain values in indicator patterns, with the relationships between them, plus what was left out and why. Nothing is added until you tick what to add. Entities are added with the source `import:stix`; a Nightloom export keeps its ratings, anything else is rated F6 ("cannot be judged"). Person-related entities only where the case allows them. Editors and owners; up to 10 MB and 1,000 entities per import. `/api/v1/cases/{id}/stix-imports`; audit event `case.import`; database migration `0023_stix_imports`.
-- Push to MISP: admins connect MISP servers (*Admin → MISP*: address, API key kept encrypted with `NIGHTLOOM_AI_SECRET`, certificate check, a connection test), and case owners push a case to one of them (*Settings → Send to MISP*). The pushed event is the MISP export, with its redaction (person data only with a reason), limits and audit trail (`case.push`); pushing again updates the same event, and redacted attributes keep their pseudonyms between pushes. Each push shows whether it added or updated the event, with a link to it.
-- Webhooks: case owners can have Nightloom tell Slack, Discord or any other service when something happens in a case (*Settings → Webhooks*): a new certificate alert, a profile or pattern run that ended, or a scheduled run that found something new. Events carry counts and a link to the case, never the entities themselves. Every request is signed (HMAC-SHA256, `X-Nightloom-Signature`) with a secret shown once; failed deliveries are tried again for about two and a half hours, and a webhook that keeps failing is paused. Up to 5 per case; *Send test* checks one. Webhooks go to public HTTPS addresses only, unless the operator sets `NIGHTLOOM_WEBHOOKS_ALLOW_PRIVATE`; `NIGHTLOOM_PUBLIC_URL` makes the links absolute.
-- Patterns: reusable playbooks (user menu → *Patterns*). A pattern has up to five steps; each runs Shuttles on the entities you start it on, on what the previous step found, or on what every earlier step found, optionally only of some types. Three are built in (*Domain to infrastructure*, *Address neighbourhood*, *Organization code exposure*); analysts and admins save their own and can share them with everyone. Run one from *Run a profile or pattern*: each step starts when the one before has finished, and the *Jobs* panel shows which step it is on. Steps after the first never run Shuttles that look for people or visit websites, and never take people they found further. A pattern run plans at most 200 jobs and takes at most 100 entities into a step.
 - MISP export: *Export* offers a **MISP event**, ready to import into MISP. Every entity becomes an attribute of the closest MISP type (domains, IP addresses and netblocks, URLs, email addresses, ASNs, certificate fingerprints, services, favicon hashes, Bitcoin addresses and more; `text` where MISP has nothing closer), with first and last seen, a comment with confidence, sources and note, and the Admiralty rating as MISP's `admiralty-scale` tags. No attribute is marked for IDS: these are observations, not detection rules. Relationships are listed in the event's report with links to the attributes. The event stays with your organisation (distribution 0, TLP:AMBER, unpublished), and exporting the same case again updates the event instead of adding another. Person data is redacted like in every export.
 - PDF case reports: *Export* offers a **PDF report** for people who don't use Nightloom, such as a manager or a client. It starts with the case's purpose, a few numbers at a glance and the key findings in plain words (exposed secrets, breaches, look-alike domains, expiring certificates, internet-facing services), then the latest AI summary (marked as such), a picture of the most connected part of the graph, a timeline, the evidence with the state of its chain of custody, and an appendix of entities with their ratings. Person data is redacted unless an owner includes it with a reason, like every export; evidence file names are shown only then. Bangla text is shaped properly. `format=pdf`.
+
+#### Patterns
+
+- Patterns: reusable playbooks (user menu → *Patterns*). A pattern has up to five steps; each runs Shuttles on the entities you start it on, on what the previous step found, or on what every earlier step found, optionally only of some types. Three are built in (*Domain to infrastructure*, *Address neighbourhood*, *Organization code exposure*); analysts and admins save their own and can share them with everyone. Run one from *Run a profile or pattern*: each step starts when the one before has finished, and the *Jobs* panel shows which step it is on. Steps after the first never run Shuttles that look for people or visit websites, and never take people they found further. A pattern run plans at most 200 jobs and takes at most 100 entities into a step. `/api/v1/patterns`; audit events `pattern.create`, `pattern.update` and `pattern.delete`; database migration `0024_patterns`.
+
+#### Integrations
+
+- Webhooks: case owners can have Nightloom tell Slack, Discord or any other service when something happens in a case (*Settings → Webhooks*): a new certificate alert, a profile or pattern run that ended, or a scheduled run that found something new. Events carry counts and a link to the case, never the entities themselves. Every request is signed (HMAC-SHA256, `X-Nightloom-Signature`) with a secret shown once; failed deliveries are tried again for about two and a half hours, and a webhook that keeps failing is paused. Up to 5 per case; *Send test* checks one. Webhooks go to public HTTPS addresses only, unless the operator sets `NIGHTLOOM_WEBHOOKS_ALLOW_PRIVATE`; `NIGHTLOOM_PUBLIC_URL` makes the links absolute. `/api/v1/cases/{id}/webhooks`; audit events `webhook.create`, `webhook.update` and `webhook.delete`; database migration `0025_webhooks`.
+- Push to MISP: admins connect MISP servers (*Admin → MISP*: address, API key kept encrypted with `NIGHTLOOM_AI_SECRET`, certificate check, a connection test), and case owners push a case to one of them (*Settings → Send to MISP*). The pushed event is the MISP export, with its redaction (person data only with a reason), limits and audit trail (`case.push`); pushing again updates the same event, and redacted attributes keep their pseudonyms between pushes. Each push shows whether it added or updated the event, with a link to it. `/api/v1/admin/misp-servers` and `/api/v1/cases/{id}/misp-pushes`; audit events `misp_server.create`, `misp_server.update`, `misp_server.delete` and `case.push`; database migration `0026_misp_servers`.
+
+### Upgrading from 0.6.0
+
+- Five database migrations run with the `migrate` job as usual: `0022_evidence_custody`, `0023_stix_imports`, `0024_patterns`, `0025_webhooks` and `0026_misp_servers`. Back up first, as always ([Upgrades](docs/DEPLOYMENT.md#upgrades)).
+- Two optional settings are new: `NIGHTLOOM_PUBLIC_URL` (the address people open Nightloom at, so links in webhook events are absolute) and `NIGHTLOOM_WEBHOOKS_ALLOW_PRIVATE` (webhooks to plain HTTP and addresses on your own network). Both are passed to the API and the worker by the new Compose files.
+- MISP API keys are encrypted with `NIGHTLOOM_AI_SECRET`, like AI keys: if you skipped it for 0.6.0, add it before connecting a MISP server (see the 0.6.0 notes).
+- Evidence files are kept in the object storage next to screenshots and are included in `make backup` as before.
+
+### Known limitations
+
+- Pushing a case to OpenCTI over its API is not there yet; export a STIX 2.1 bundle and import it in OpenCTI instead.
+- An entity removed from a case after it was pushed to MISP stays in the MISP event; pushes add and update, never delete.
+- Webhook events carry counts and a link, never the entities; a STIX or MISP export is the way to hand over the data itself.
+- Dependabot alert for Pillow (an `ImageMath` crash, no fixed release yet): Nightloom never calls `ImageMath`, so it is not reachable; Pillow will be updated once a fix is published.
 
 ## [0.6.0] - 2026-12-13
 
@@ -351,7 +380,8 @@ First release: self-hosted, passive collection of public infrastructure data int
 - Single-node deployment only (one host running the whole Compose stack).
 - Backups stop Neo4j briefly, because Neo4j Community Edition can only be dumped while stopped.
 
-[Unreleased]: https://github.com/TheRealNightmare/nightloom/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/TheRealNightmare/nightloom/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/TheRealNightmare/nightloom/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/TheRealNightmare/nightloom/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/TheRealNightmare/nightloom/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/TheRealNightmare/nightloom/compare/v0.3.0...v0.4.0
