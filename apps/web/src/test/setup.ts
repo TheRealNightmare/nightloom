@@ -39,10 +39,8 @@ Object.defineProperty(window, "matchMedia", {
       onchange: null,
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
-      addListener: () => undefined,
-      removeListener: () => undefined,
       dispatchEvent: () => false,
-    }) as MediaQueryList,
+    }) as unknown as MediaQueryList,
 });
 
 // findBy*/waitFor resolve as soon as the element appears; the default 1 s
