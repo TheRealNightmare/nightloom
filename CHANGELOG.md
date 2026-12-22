@@ -8,6 +8,10 @@ How releases are cut is described in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- Push to OpenCTI: admins connect OpenCTI servers (*Admin → OpenCTI*: address, API token kept encrypted with `NIGHTLOOM_AI_SECRET`, certificate check, a connection test), and case owners push a case to one of them (*Settings → Send to OpenCTI*). The pushed bundle is the STIX 2.1 export, with its redaction (person data only with a reason), limits and audit trail (`case.push`, now with `platform`); Nightloom uploads it to OpenCTI's file import, where its STIX import connector reads it. STIX IDs stay the same between pushes, so OpenCTI updates the same objects, and redacted entities keep their pseudonyms. `/api/v1/admin/opencti-servers` and `/api/v1/cases/{id}/opencti-pushes`; audit events `opencti_server.create`, `opencti_server.update` and `opencti_server.delete`; database migration `0027_opencti_servers`.
+
 ## [0.7.0] - 2026-12-22
 
 Evidence and interoperability. Files kept with a case now have a hash-chained chain of custody and leave in a bundle that checks itself; cases go out as STIX 2.1, a MISP event or a PDF report for people who don't use Nightloom, and come in from STIX bundles you review first; patterns chain Shuttle runs step by step; and webhooks and MISP pushes tell other tools what a case found. Every way out keeps person data redacted unless a case owner includes it with a reason.

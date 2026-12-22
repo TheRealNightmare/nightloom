@@ -39,6 +39,7 @@ from nightloom_api.routers import (
     layouts,
     misp,
     monitoring,
+    opencti,
     ownership,
     patterns,
     readiness,
@@ -130,6 +131,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(webhooks.router, prefix=resolved.api_prefix)
     app.include_router(misp.admin_router, prefix=resolved.api_prefix)
     app.include_router(misp.case_router, prefix=resolved.api_prefix)
+    app.include_router(opencti.admin_router, prefix=resolved.api_prefix)
+    app.include_router(opencti.case_router, prefix=resolved.api_prefix)
     return app
 
 

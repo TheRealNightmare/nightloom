@@ -55,6 +55,9 @@ MISP_PUSH_HARD_LIMIT_SECONDS = 600
 MISP_TEST_TASK_NAME = "nightloom.test_misp_server"
 MISP_TEST_SOFT_LIMIT_SECONDS = 60
 MISP_TEST_HARD_LIMIT_SECONDS = 90
+# The same for OpenCTI (builds the STIX bundle, then one upload).
+OPENCTI_PUSH_TASK_NAME = "nightloom.push_opencti"
+OPENCTI_TEST_TASK_NAME = "nightloom.test_opencti_server"
 QUEUE_NAME = "shuttles"
 # The broker re-delivers a task not acknowledged within this time. It must be
 # longer than any task can run, or a long job would run twice.
@@ -118,6 +121,12 @@ class JobQueue(Protocol):
 
     async def enqueue_misp_test(self, server_id: uuid.UUID) -> None:
         """Ask the worker to test a MISP server's connection."""
+
+    async def enqueue_opencti_push(self, push_id: uuid.UUID) -> None:
+        """Ask the worker to push a case to an OpenCTI server."""
+
+    async def enqueue_opencti_test(self, server_id: uuid.UUID) -> None:
+        """Ask the worker to test an OpenCTI server's connection."""
 
     def close(self) -> None:
         """Release connections."""
@@ -234,6 +243,14 @@ class CeleryJobQueue:
             MISP_TEST_SOFT_LIMIT_SECONDS,
             MISP_TEST_HARD_LIMIT_SECONDS,
         )
+
+    async def enqueue_opencti_push(self, push_id: uuid.UUID) -> None:
+        soft, hard = MISP_PUSH_SOFT_LIMIT_SECONDS, MISP_PUSH_HARD_LIMIT_SECONDS
+        await self._send(OPENCTI_PUSH_TASK_NAME, push_id, soft, hard)
+
+    async def enqueue_opencti_test(self, server_id: uuid.UUID) -> None:
+        soft, hard = MISP_TEST_SOFT_LIMIT_SECONDS, MISP_TEST_HARD_LIMIT_SECONDS
+        await self._send(OPENCTI_TEST_TASK_NAME, server_id, soft, hard)
 
     def close(self) -> None:
         self._app.close()

@@ -51,6 +51,9 @@ export function TopBar({
               <NavLink to="/admin/misp" className="topnav__link">
                 MISP
               </NavLink>
+              <NavLink to="/admin/opencti" className="topnav__link">
+                OpenCTI
+              </NavLink>
               <NavLink to="/admin/result-cache" className="topnav__link">
                 Cache
               </NavLink>

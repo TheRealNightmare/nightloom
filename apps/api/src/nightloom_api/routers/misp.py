@@ -375,6 +375,7 @@ async def create_push(
     db.add(push)
     await db.flush()
     details: dict[str, object] = {
+        "platform": "misp",
         "server": server.name,
         "host": service.host_of(server.url),
         "entities": counts.entities,

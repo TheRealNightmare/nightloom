@@ -98,6 +98,13 @@ export const routes: RouteObject[] = [
             hydrateFallbackElement: <Splash />,
           },
           {
+            path: "opencti",
+            lazy: async () => ({
+              Component: (await import("../admin/OpenctiPage")).OpenctiPage,
+            }),
+            hydrateFallbackElement: <Splash />,
+          },
+          {
             path: "result-cache",
             // Rarely opened: loaded on demand, outside the main bundle.
             lazy: async () => ({

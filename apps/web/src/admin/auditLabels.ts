@@ -30,7 +30,7 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "case.member_remove": "Member removed",
   "case.graph_delete": "Case graph deleted",
   "case.export": "Graph exported",
-  "case.push": "Case pushed to MISP",
+  "case.push": "Case pushed",
   "case.import": "STIX bundle imported",
   "entity.create": "Entity added",
   "entity.delete": "Entity deleted",
@@ -54,6 +54,9 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "misp_server.create": "MISP server connected",
   "misp_server.update": "MISP server changed",
   "misp_server.delete": "MISP server removed",
+  "opencti_server.create": "OpenCTI server connected",
+  "opencti_server.update": "OpenCTI server changed",
+  "opencti_server.delete": "OpenCTI server removed",
   "scan_run.create": "Profile run started",
   "scan_run.cancel": "Profile run cancelled",
   "scan_schedule.create": "Profile run scheduled",
@@ -194,7 +197,7 @@ export function describeAuditEvent(event: AuditEvent, users: readonly User[] = [
         ? `tried to export the graph${reasonSuffix({ reason: details["error"] })}`
         : `exported the graph as ${text(details["format"])?.toUpperCase() ?? "a file"}`;
     case "case.push":
-      return `pushed the case to ${text(details["server"]) ?? "a MISP server"}${
+      return `pushed the case to ${text(details["server"]) ?? (details["platform"] === "opencti" ? "an OpenCTI server" : "a MISP server")}${
         details["include_person_data"] === true ? " with person-related data" : ""
       }`;
     case "case.import": {
@@ -250,6 +253,12 @@ export function describeAuditEvent(event: AuditEvent, users: readonly User[] = [
       return `changed the MISP server ${text(details["name"]) ?? ""}`.trimEnd();
     case "misp_server.delete":
       return `removed the MISP server ${text(details["name"]) ?? ""}`.trimEnd();
+    case "opencti_server.create":
+      return `connected the OpenCTI server ${text(details["name"]) ?? ""}`.trimEnd();
+    case "opencti_server.update":
+      return `changed the OpenCTI server ${text(details["name"]) ?? ""}`.trimEnd();
+    case "opencti_server.delete":
+      return `removed the OpenCTI server ${text(details["name"]) ?? ""}`.trimEnd();
     case "scan_run.create":
     case "scan_run.cancel":
     case "scan_schedule.create":

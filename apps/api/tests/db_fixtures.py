@@ -61,6 +61,8 @@ class RecordingJobQueue:
         self.ai_extractions: list[uuid.UUID] = []
         self.misp_pushes: list[uuid.UUID] = []
         self.misp_tests: list[uuid.UUID] = []
+        self.opencti_pushes: list[uuid.UUID] = []
+        self.opencti_tests: list[uuid.UUID] = []
         self.fail = False
 
     async def enqueue(self, job_id: uuid.UUID, *, timeout_seconds: int) -> None:
@@ -102,6 +104,16 @@ class RecordingJobQueue:
         if self.fail:
             raise ConnectionError("broker unavailable")
         self.misp_tests.append(server_id)
+
+    async def enqueue_opencti_push(self, push_id: uuid.UUID) -> None:
+        if self.fail:
+            raise ConnectionError("broker unavailable")
+        self.opencti_pushes.append(push_id)
+
+    async def enqueue_opencti_test(self, server_id: uuid.UUID) -> None:
+        if self.fail:
+            raise ConnectionError("broker unavailable")
+        self.opencti_tests.append(server_id)
 
     def close(self) -> None:
         pass

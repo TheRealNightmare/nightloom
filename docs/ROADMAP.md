@@ -151,7 +151,7 @@ Complete (0.7.0), except pushing to OpenCTI, which moved to M8.
 
 ## Next: M8 — Community
 
-- [ ] Push a case to OpenCTI over its API (from M7; until then, export STIX 2.1 and import it in OpenCTI)
+- [x] Push a case to OpenCTI over its API (from M7): admins connect servers, owners push the STIX export to OpenCTI's file import
 - [ ] Collaboration
 - [ ] Browser extension
 - [ ] Shuttle registry

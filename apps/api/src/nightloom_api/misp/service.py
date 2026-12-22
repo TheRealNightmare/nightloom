@@ -133,7 +133,7 @@ class PushFailedError(Exception):
         self.reason = reason
 
 
-def _reason(error: BaseException) -> str:
+def failure_reason(error: BaseException) -> str:
     current: BaseException | None = error
     while current is not None:
         if isinstance(current, ssl.SSLError):
@@ -170,7 +170,7 @@ async def _request(
     try:
         return await client.request(method, url, content=body, headers=_headers(key))
     except httpx.HTTPError as error:
-        raise PushFailedError(_reason(error)) from None
+        raise PushFailedError(failure_reason(error)) from None
 
 
 def _json(response: httpx.Response) -> Any:

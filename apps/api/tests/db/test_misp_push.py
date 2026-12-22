@@ -304,6 +304,7 @@ async def test_owners_push_and_the_worker_adds_then_updates_the_event(
     assert world.queue.misp_pushes == [uuid.UUID(push["id"])]
     (audited,) = await world.events("case.push")
     assert audited.details == {
+        "platform": "misp",
         "server": "Team MISP",
         "host": "misp.example.org",
         "entities": 3,

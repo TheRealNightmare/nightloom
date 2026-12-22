@@ -1,4 +1,5 @@
 import type { MispPush, MispServer, ServerChoice } from "../api/misp";
+import type { OpenctiPush, OpenctiServer } from "../api/opencti";
 import type { Webhook } from "../api/webhooks";
 import type { AuditEvent, Case, CaseRole, Member } from "../api/cases";
 import type { Change } from "../api/changes";
@@ -368,6 +369,8 @@ export function serveCase(
     webhooks = [],
     mispPushes = [],
     mispServers = [],
+    openctiPushes = [],
+    openctiServers = [],
   }: {
     user?: User;
     role?: CaseRole;
@@ -386,6 +389,8 @@ export function serveCase(
     webhooks?: Webhook[];
     mispPushes?: MispPush[];
     mispServers?: ServerChoice[];
+    openctiPushes?: OpenctiPush[];
+    openctiServers?: ServerChoice[];
   } = {},
 ): void {
   const path = `/cases/${CASE_ID}`;
@@ -409,6 +414,9 @@ export function serveCase(
       json({ items: webhooks, max_webhooks: 5, allow_private: false }),
     )
     .on("GET", `${path}/misp-pushes`, () => json({ items: mispPushes, servers: mispServers }))
+    .on("GET", `${path}/opencti-pushes`, () =>
+      json({ items: openctiPushes, servers: openctiServers }),
+    )
     .on("GET", `${path}/ct-alerts?unseen=true`, () =>
       json({
         items: ctAlerts.filter((alert) => alert.acknowledged_at === null),
@@ -465,6 +473,33 @@ export function makeMispPush(overrides: Partial<MispPush> = {}): MispPush {
     attributes: 12,
     error: null,
     link: "https://misp.example.org/events/view/7",
+    created_at: "2026-12-22T10:00:00Z",
+    finished_at: "2026-12-22T10:00:05Z",
+    ...overrides,
+  };
+}
+
+export function makeOpenctiServer(overrides: Partial<OpenctiServer> = {}): OpenctiServer {
+  return {
+    ...makeMispServer({ name: "Team OpenCTI", url: "https://opencti.example.org" }),
+    key_hint: "d7f…4c5d",
+    version: "6.9.4",
+    ...overrides,
+  };
+}
+
+export function makeOpenctiPush(overrides: Partial<OpenctiPush> = {}): OpenctiPush {
+  return {
+    id: "o-1",
+    server_id: "m-1",
+    server_name: "Team OpenCTI",
+    requested_by: null,
+    include_person_data: false,
+    status: "done",
+    file_id: "import/global/nightloom-case.stix.json",
+    objects: 48,
+    error: null,
+    link: "https://opencti.example.org/dashboard/data/import",
     created_at: "2026-12-22T10:00:00Z",
     finished_at: "2026-12-22T10:00:05Z",
     ...overrides,
