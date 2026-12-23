@@ -248,6 +248,19 @@ describe("describeAuditEvent", () => {
     ],
     [ev("evidence.remove", {}), "removed a file"],
     [
+      ev("comment.create", { thread: "t", reply: false, mentions: 2 }),
+      "commented on an entity, mentioning 2 members",
+    ],
+    [
+      ev("comment.create", { thread: "t", reply: true, mentions: 0 }),
+      "replied to a comment thread",
+    ],
+    [ev("comment.update", { thread: "t", mentions: 0 }), "edited a comment"],
+    [ev("comment.delete", { thread: "t", own: false }), "deleted a member's comment"],
+    [ev("comment.delete", { thread: "t", own: true }), "deleted a comment"],
+    [ev("comment_thread.resolve", {}), "resolved a comment thread"],
+    [ev("comment_thread.reopen", {}), "reopened a comment thread"],
+    [
       ev("evidence.export", { items: 3, bundle_sha256: "cd".repeat(32) }),
       "downloaded an evidence bundle of 3 files (SHA-256 cdcdcdcdcdcd…)",
     ],

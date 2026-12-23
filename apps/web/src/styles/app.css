@@ -2668,6 +2668,35 @@ select.field__input {
   font-size: 17px;
 }
 
+.user-menu__count {
+  display: inline-grid;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 8px;
+  padding: 0 6px;
+  place-items: center;
+  border-radius: var(--radius-round);
+  background: var(--brass);
+  color: var(--on-brass);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.user-menu .avatar {
+  position: relative;
+}
+
+.user-menu__dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--bg);
+  border-radius: var(--radius-round);
+  background: var(--brass);
+}
+
 /* A page's screenshot in the side panel, and the pages that look like it. */
 .screenshot {
   display: block;

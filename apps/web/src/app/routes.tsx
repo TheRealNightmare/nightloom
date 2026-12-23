@@ -60,6 +60,14 @@ export const routes: RouteObject[] = [
         ],
       },
       {
+        path: "mentions",
+        // Your mentions inbox: loaded on demand.
+        lazy: async () => ({
+          Component: (await import("../mentions/MentionsPage")).MentionsPage,
+        }),
+        hydrateFallbackElement: <Splash />,
+      },
+      {
         path: "patterns",
         // Playbooks of Shuttle steps: loaded on demand.
         lazy: async () => ({

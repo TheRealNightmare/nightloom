@@ -12,8 +12,11 @@ How releases are cut is described in [docs/RELEASING.md](docs/RELEASING.md).
 
 - Push to OpenCTI: admins connect OpenCTI servers (*Admin → OpenCTI*: address, API token kept encrypted with `NIGHTLOOM_AI_SECRET`, certificate check, a connection test), and case owners push a case to one of them (*Settings → Send to OpenCTI*). The pushed bundle is the STIX 2.1 export, with its redaction (person data only with a reason), limits and audit trail (`case.push`, now with `platform`); Nightloom uploads it to OpenCTI's file import, where its STIX import connector reads it. STIX IDs stay the same between pushes, so OpenCTI updates the same objects, and redacted entities keep their pseudonyms. `/api/v1/admin/opencti-servers` and `/api/v1/cases/{id}/opencti-pushes`; audit events `opencti_server.create`, `opencti_server.update` and `opencti_server.delete`; database migration `0027_opencti_servers`.
 
+- Comments on entities: the entity side panel has a *Comments* section where editors and owners start threads, reply, resolve and reopen them, and edit or delete their own comments (owners delete any); viewers read them. Type `@` to mention a member of the case; mentions collect in a new *Mentions* page (in the user menu, with an unread count), each linked to its entity. Comments are plain text, stay with the case and are never exported or pushed; they are deleted with their entity or the case. `/api/v1/cases/{id}/comments`, `/api/v1/cases/{id}/comment-threads/{thread}/resolve` and `/reopen`, `/api/v1/mentions`; audit events `comment.create`, `comment.update`, `comment.delete`, `comment_thread.resolve` and `comment_thread.reopen` (never the text); database migration `0028_comments`.
+
 ### Changed
 
+- The bundle-size check counts only the stylesheets the measured pages load, not those of pages loaded on demand.
 - Updated images: Valkey 9.2.2, SeaweedFS 4.58, rclone 1.76.1 and cloudflared 2026.12.2 (pulled with the next `make deploy-pull`; no data changes).
 - Updated dependencies: httpx 0.29, SQLAlchemy 2.1.10, uvicorn 0.58, pydantic 2.14.4; for the web app sigma 4.1, React Router 8.5.5, Vite 8.4 and the test and lint tools. ESLint 10, TypeScript 7 and `types-aiobotocore` 3 wait for the tools that depend on them (`eslint-plugin-jsx-a11y`, `typescript-eslint`, `aioboto3`).
 

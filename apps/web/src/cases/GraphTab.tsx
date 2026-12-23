@@ -63,6 +63,8 @@ const ExtractDialog = lazy(() =>
 const ImportDialog = lazy(() =>
   import("./graph/ImportDialog").then((module) => ({ default: module.ImportDialog })),
 );
+// Comments load with the entity panel, after the graph.
+const Comments = lazy(() => import("./graph/Comments"));
 const AiPanel = lazy(() => import("./ai/AiPanel").then((module) => ({ default: module.AiPanel })));
 
 /** How long a finished job's results stay highlighted in the graph. */
@@ -342,6 +344,9 @@ export function GraphTab() {
             onRun={runShuttle}
           />
         )}
+        <Suspense fallback={null}>
+          <Comments key={entity.id} caseId={caseId} entityKey={entity.id} canEdit={canEdit} />
+        </Suspense>
       </EntityDetails>
     );
   }, [

@@ -29,6 +29,7 @@ from nightloom_api.auth import clock
 from nightloom_api.cases.access import Capability, CaseAccess, case_access, record_denial
 from nightloom_api.cases.models import CaseStatus
 from nightloom_api.changes import service as changes
+from nightloom_api.comments import service as comments
 from nightloom_api.graph.privacy import audit_target, key_details
 from nightloom_api.graph.repository import (
     DEFAULT_GRAPH_LIMIT,
@@ -300,6 +301,7 @@ async def delete_entity(
         personal = deleted.sensitivity == Sensitivity.PERSON
         # Its history goes with it.
         await changes.forget_entity(db, access.case.id, key)
+        await comments.forget_entity(db, access.case.id, key)
         await audit.record(
             db,
             action=AuditAction.ENTITY_DELETE,

@@ -1,0 +1,155 @@
+/* Comments and the mentions inbox: loaded with their lazy chunks. */
+
+/* Comments on an entity, in the side panel. */
+.comments__threads,
+.comment-thread__comments {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.comment-thread {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.comment-thread--resolved summary {
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.comment-thread--resolved details[open] summary {
+  margin-bottom: 8px;
+}
+
+.comment + .comment {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.comment__meta {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.comment__author {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.comment__body {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.comment__body--deleted {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.comment__mention {
+  color: var(--brass-text);
+  font-weight: 600;
+}
+
+.comment__actions,
+.comment-thread__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+.link-button--danger {
+  color: var(--danger);
+}
+
+.comment-composer {
+  margin: 8px 0 0;
+}
+
+.comment-composer__field {
+  position: relative;
+}
+
+.comment-composer__input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 72px;
+  padding: 8px 10px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-control);
+  background: var(--well);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+
+.comment-composer__members {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  left: 0;
+  margin: 4px 0 0;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  list-style: none;
+}
+
+.comment-composer__member {
+  padding: 6px 10px;
+  border-radius: var(--radius-chip);
+  cursor: pointer;
+}
+
+.comment-composer__member[aria-selected="true"] {
+  background: var(--surface);
+  color: var(--brass-text);
+}
+
+.comment-composer__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+/* The mentions inbox. */
+.mentions__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mention {
+  display: grid;
+  gap: 4px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.mention--unread .mention__where {
+  font-weight: 700;
+}
+
+.mention__meta {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.mention__excerpt {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
