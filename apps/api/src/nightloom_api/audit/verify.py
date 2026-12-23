@@ -78,7 +78,7 @@ async def verify_chain(db: AsyncSession, *, batch_size: int = BATCH_SIZE) -> Ver
     """Walk the whole chain; report the first event that does not check out.
 
     A tail that was cut off cannot be detected from inside the database (see
-    "Audit log" in docs/ARCHITECTURE.md).
+    "Audit log" in docs/architecture/README.md).
     """
     checked = 0
     expected_prev = GENESIS_HASH

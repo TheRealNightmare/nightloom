@@ -25,7 +25,7 @@ Each entity's note says which page it came from, and each audit and custody reco
 | `storage`             | Remember your server's address, your token and the last case you chose, on this computer                    |
 | Your server's address | Talk to Nightloom. Asked for when you connect, for that address only                                        |
 
-It reads nothing in the background, sends nothing anywhere but your server, and keeps nothing else. The token works only for listing your cases, adding entities, finding entities in text and keeping evidence (see [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#browser-extension-and-api-tokens)). _Disconnect_ forgets it here; delete it in Nightloom to stop it everywhere.
+It reads nothing in the background, sends nothing anywhere but your server, and keeps nothing else. The token works only for listing your cases, adding entities, finding entities in text and keeping evidence (see [the architecture docs](../../docs/architecture/collaboration.md#browser-extension-and-api-tokens)). _Disconnect_ forgets it here; delete it in Nightloom to stop it everywhere.
 
 ## Developing
 

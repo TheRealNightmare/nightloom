@@ -49,7 +49,7 @@ NIGHTLOOM_NAMESPACE = uuid.UUID("5f0c2c46-8d71-5b3f-9f43-6e1e0a1d7c11")
 NIGHTLOOM_IDENTITY_ID = f"identity--{uuid.uuid5(NIGHTLOOM_NAMESPACE, 'nightloom')}"
 EXTENSION_ID = f"extension-definition--{uuid.uuid5(NIGHTLOOM_NAMESPACE, 'nightloom-entity/1')}"
 ENTITY_TYPE = "nightloom-entity"
-SCHEMA_URL = "https://github.com/TheRealNightmare/nightloom/blob/main/docs/ARCHITECTURE.md#stix-21"
+SCHEMA_URL = "https://github.com/TheRealNightmare/nightloom/blob/main/docs/architecture/import-export.md#stix-21"
 # When Nightloom first published the identity and the extension (fixed, so they stay identical).
 DEFINED_AT = "2026-12-19T00:00:00.000Z"
 CHUNK_SIZE = 64 * 1024

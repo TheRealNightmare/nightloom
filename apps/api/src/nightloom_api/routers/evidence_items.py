@@ -121,7 +121,7 @@ async def _names(db: AsyncSession, ids: set[uuid.UUID | None]) -> dict[uuid.UUID
     if not wanted:
         return {}
     rows = await db.execute(select(User.id, User.display_name).where(User.id.in_(wanted)))
-    return dict(rows.tuples().all())
+    return {user_id: name for user_id, name in rows}
 
 
 def _item_out(item: EvidenceItem, names: dict[uuid.UUID, str]) -> EvidenceOut:

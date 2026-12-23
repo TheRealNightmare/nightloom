@@ -13,4 +13,4 @@ case has verified.
 
 All three follow redirects only on the same host, read at most a fixed number of
 bytes, and are cached for a day. See
-[docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#website-visits).
+[the architecture docs](../../docs/architecture/shuttles.md#website-visits).

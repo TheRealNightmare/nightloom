@@ -46,6 +46,7 @@ body:
         - Worker
         - Web UI
         - Shuttle
+        - Browser extension
         - Deployment / Docker Compose
         - Docs
         - Other / not sure

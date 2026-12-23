@@ -273,7 +273,7 @@ services:
       NIGHTLOOM_S3_BUCKET: ${NIGHTLOOM_S3_BUCKET}
       NIGHTLOOM_S3_REGION: ${NIGHTLOOM_S3_REGION:-us-east-1}
       # Public resolvers the DNS Shuttle asks (never the host's own resolver).
-      # Private addresses are refused at startup; see docs/ARCHITECTURE.md.
+      # Private addresses are refused at startup; see docs/architecture/built-in-shuttles.md.
       NIGHTLOOM_DNS_RESOLVERS: ${NIGHTLOOM_DNS_RESOLVERS:-1.1.1.1,9.9.9.9}
       # The browser service of the screenshot Shuttle (profile `screenshots`).
       NIGHTLOOM_BROWSER_URL: ${NIGHTLOOM_BROWSER_URL:-ws://browser:3000/}

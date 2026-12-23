@@ -97,7 +97,7 @@ export const ENTITY_TYPE_INFO: Readonly<Record<EntityType, EntityTypeInfo>> = {
   },
 };
 
-/** Provenance carried by every node and edge (see docs/ARCHITECTURE.md#provenance). */
+/** Provenance carried by every node and edge (see docs/architecture/data-model.md#provenance). */
 export interface Provenance {
   /** Where it came from (several sources are joined with ", "). */
   source: string;
