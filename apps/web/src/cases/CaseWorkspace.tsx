@@ -10,6 +10,7 @@ import type { CaseContextValue } from "./caseContext";
 import { describeCaseError } from "./errors";
 import { CaseNotFound, Loading } from "./Feedback";
 import { LEGAL_BASIS_LABELS } from "./labels";
+import { Presence } from "./Presence";
 import { validateTitle } from "./validation";
 
 type Load =
@@ -137,6 +138,7 @@ function CaseHeader({ value, onChange }: { value: Case; onChange: (next: Case) =
           <span className="case-header__role-label">Your role</span>
           <CaseRoleBadge role={value.my_role} />
         </span>
+        <Presence caseId={value.id} />
       </div>
       {value.description !== null && (
         <p className="case-header__description">{value.description}</p>

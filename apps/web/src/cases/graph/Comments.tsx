@@ -19,6 +19,7 @@ import {
   type ThreadList,
 } from "../../api/comments";
 import { useAuth } from "../../auth/context";
+import { useLiveHint } from "../../live/bus";
 import { describeCaseError } from "../errors";
 import { RelativeTime } from "../RelativeTime";
 import { mentionedIn, mentionQuery, NO_COMMENTS, READ_ONLY_HINT } from "./commentText";
@@ -463,6 +464,13 @@ export function Comments({
   const [loaded, setLoaded] = useState<{ for: string; data: ThreadList | null } | null>(null);
   const [reload, setReload] = useState(0);
   const current = `${caseId}/${entityKey}`;
+  // Someone else wrote, edited or resolved here: load the threads again.
+  useLiveHint((hint) => {
+    const here = hint.kind === "comments" && hint.entity === entityKey;
+    if ((here && (hint.by === null || hint.by !== userId)) || hint.kind === "resync") {
+      setReload((value) => value + 1);
+    }
+  });
 
   useEffect(() => {
     const controller = new AbortController();

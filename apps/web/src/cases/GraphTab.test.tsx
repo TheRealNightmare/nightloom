@@ -12,7 +12,8 @@ import {
   makeRelationship,
   serveCase,
 } from "../test/caseFixtures";
-import { clearCookies, FakeApi, json, noContent } from "../test/fakeApi";
+import { clearCookies, FakeApi, json, noContent, TEST_USER } from "../test/fakeApi";
+import { emitLive } from "../live/bus";
 import { renderApp } from "../test/renderApp";
 import { FakeSigma, spreadNodes, waitForSigma } from "../test/sigmaMock";
 import { NO_WEBGL } from "../graph/GraphView";
@@ -192,6 +193,24 @@ describe("links to an entity", () => {
     await waitFor(() => {
       expect(router.state.location.search).not.toContain("entity=");
     });
+  });
+
+  it("loads the graph again when someone else changes it", async () => {
+    serveCase(api, { graph: graphOf([apex]) });
+    renderApp(`${path}/graph`);
+    await screen.findByText(/1 entity, 0 relationships/);
+    api.on("GET", `${path}/graph?limit=2000`, () => json(graphOf([apex, www])));
+    act(() => {
+      emitLive({ kind: "graph", by: TEST_USER.id });
+    });
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    expect(screen.getByText(/1 entity, 0 relationships/)).toBeInTheDocument();
+    act(() => {
+      emitLive({ kind: "graph", by: null });
+    });
+    expect(
+      await screen.findByText(/2 entities, \d+ relationships?/, {}, { timeout: 3000 }),
+    ).toBeVisible();
   });
 
   it("shows the selected entity's comments, opened from a mention", async () => {

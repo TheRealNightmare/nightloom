@@ -81,6 +81,7 @@ from nightloom_api.graph.repository import (
 )
 from nightloom_api.jobs import deadlines, result_cache, service
 from nightloom_api.jobs.models import ACTIVE_STATUSES, Job, JobStatus, empty_stats
+from nightloom_api.live.events import ThrottledPublisher
 from nightloom_api.ownership import service as ownership
 from nightloom_api.ownership.models import OwnershipVerification
 from nightloom_core.entities import Sensitivity, build_entity, sensitivity_of
@@ -150,6 +151,8 @@ class RunnerConfig:
     # Where a case's evidence (screenshots) is stored; without one, Shuttles
     # that keep evidence get EvidenceUnavailableError.
     evidence: Callable[[uuid.UUID], EvidenceStore] | None = None
+    # Tells open browsers that the case's graph changed; without one, nothing is told.
+    live: ThrottledPublisher | None = None
 
 
 @dataclass
@@ -519,6 +522,7 @@ class JobRun:
         else:
             self.stats.entities_updated += 1
             self.stats.touch(entity.key)
+        await self.graph_changed()
 
     async def store_relationship(self, finding: RelationshipFinding) -> None:
         if finding.type not in self.meta.output_relationship_types:
@@ -565,6 +569,12 @@ class JobRun:
             self.stats.relationships_created += 1
         else:
             self.stats.relationships_updated += 1
+        await self.graph_changed()
+
+    async def graph_changed(self) -> None:
+        """A merge committed: tell the case's open streams (throttled)."""
+        if self.config.live is not None:
+            await self.config.live.graph_changed(self.case_id)
 
     # --- cancellation ---
 

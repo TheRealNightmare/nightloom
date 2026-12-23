@@ -282,6 +282,10 @@ Admins connect MISP servers under *Admin → MISP*; case owners then push a case
 
 Admins connect OpenCTI servers under *Admin → OpenCTI*; case owners then push a case as a STIX 2.1 bundle from *Settings → Send to OpenCTI*. See [Pushing to OpenCTI](ARCHITECTURE.md#pushing-to-opencti). Nightloom uploads the bundle to OpenCTI's file import, so OpenCTI needs its STIX import connector (*ImportFileStix*) running automatically, as its standard deployments have it, and the token's user needs *Upload knowledge files*. Tokens are encrypted with `NIGHTLOOM_AI_SECRET`, like MISP keys.
 
+## Live updates
+
+Open cases update live (who else is here, graph and comment changes) over one long-lived server-sent events connection per browser tab, `GET /api/v1/live`. It works through the bundled Caddy and Cloudflare Tunnel edges with no settings. If you put another proxy or load balancer in front, let it stream `text/event-stream` responses without buffering and keep idle connections open for at least 30 seconds (Nightloom sends a keep-alive line every 15 seconds). When a connection breaks, browsers reconnect by themselves after 5 seconds; nothing is lost but a moment of liveness. On restart, the API gives open requests 5 seconds before closing them.
+
 ## Small hosts and Raspberry Pi
 
 A **Raspberry Pi 4B with 8 GB** runs Nightloom for a small team, with these settings:

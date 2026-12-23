@@ -11,6 +11,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from nightloom_api.audit import service as audit
@@ -19,8 +20,10 @@ from nightloom_api.cases.access import Capability, CaseAccess, case_access
 from nightloom_api.graph.repository import GraphRepository
 from nightloom_api.imports import service, stix
 from nightloom_api.imports.schemas import ImportApply, StixImportOut
+from nightloom_api.infra.cache import get_cache
 from nightloom_api.infra.db import get_session, get_sessionmaker
 from nightloom_api.infra.graph import get_graph_repository
+from nightloom_api.live import events as live
 from nightloom_api.routers.graph import deny_person_entities, ensure_open, graph_errors
 
 router = APIRouter(prefix="/cases/{case_id}/stix-imports", tags=["import"])
@@ -113,6 +116,7 @@ async def apply_import(
     db: DbSession,
     make_session: Sessionmaker,
     graph: Graph,
+    cache: Annotated[Redis, Depends(get_cache)],
 ) -> StixImportOut:
     """Add the chosen entities, and the relationships the bundle holds between them.
 
@@ -159,5 +163,6 @@ async def apply_import(
             },
         )
         await db.commit()
+    await live.case_changed(cache, access.case.id, live.Kind.GRAPH, by=access.user.id)
     await db.refresh(row)
     return StixImportOut.build(row)

@@ -14,8 +14,11 @@ How releases are cut is described in [docs/RELEASING.md](docs/RELEASING.md).
 
 - Comments on entities: the entity side panel has a *Comments* section where editors and owners start threads, reply, resolve and reopen them, and edit or delete their own comments (owners delete any); viewers read them. Type `@` to mention a member of the case; mentions collect in a new *Mentions* page (in the user menu, with an unread count), each linked to its entity. Comments are plain text, stay with the case and are never exported or pushed; they are deleted with their entity or the case. `/api/v1/cases/{id}/comments`, `/api/v1/cases/{id}/comment-threads/{thread}/resolve` and `/reopen`, `/api/v1/mentions`; audit events `comment.create`, `comment.update`, `comment.delete`, `comment_thread.resolve` and `comment_thread.reopen` (never the text); database migration `0028_comments`.
 
+- Live updates and presence: an open case's header shows who else has it open (*Also here*), and what other members or Shuttles add, remove or comment appears without reloading: the graph reloads, an entity's comments refresh, and the mentions count in the user menu updates at once. One server-sent events stream per tab, `/api/v1/live` (members only for a case's events), fed through Valkey pub/sub by the API and the worker. Events say only what kind of thing changed; pages reload it through the usual permission-checked requests. Presence is kept in Valkey for at most 90 seconds and is never stored or audited. If you run your own proxy in front of Nightloom, let it stream `text/event-stream` without buffering (see DEPLOYMENT).
+
 ### Changed
 
+- The API's container gives open requests 5 seconds on shutdown (`--timeout-graceful-shutdown 5`), as live update streams never end by themselves.
 - The bundle-size check counts only the stylesheets the measured pages load, not those of pages loaded on demand.
 - Updated images: Valkey 9.2.2, SeaweedFS 4.58, rclone 1.76.1 and cloudflared 2026.12.2 (pulled with the next `make deploy-pull`; no data changes).
 - Updated dependencies: httpx 0.29, SQLAlchemy 2.1.10, uvicorn 0.58, pydantic 2.14.4; for the web app sigma 4.1, React Router 8.5.5, Vite 8.4 and the test and lint tools. ESLint 10, TypeScript 7 and `types-aiobotocore` 3 wait for the tools that depend on them (`eslint-plugin-jsx-a11y`, `typescript-eslint`, `aioboto3`).

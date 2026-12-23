@@ -2682,6 +2682,35 @@ select.field__input {
   font-weight: 700;
 }
 
+/* Who else has the case open, in the case header. */
+.presence {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.presence__people {
+  display: inline-flex;
+  align-items: center;
+}
+
+.presence__avatar {
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--bg);
+  font-size: 12px;
+}
+
+.presence__avatar + .presence__avatar {
+  margin-left: -6px;
+}
+
+.presence__more {
+  margin-left: 6px;
+}
+
 .user-menu .avatar {
   position: relative;
 }

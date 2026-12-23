@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import type { AgentProposal } from "../api/agent";
@@ -15,6 +15,7 @@ import type { ScanProfile } from "../api/scans";
 import { type Job, type ShuttleInfo } from "../api/shuttles";
 import { TypeSummary, type GraphSummary } from "../components/SidePanel";
 import type { EntityNode, InvestigationGraph } from "../domain/entities";
+import { useLiveHint } from "../live/bus";
 import { useAuth } from "../auth/context";
 import type { FocusRequest } from "../graph/GraphView";
 import { isViewMode, MODE_PARAM, storedMode, type ViewMode } from "../graph/mode";
@@ -97,6 +98,9 @@ function CaseOverview({ summary }: { summary: GraphSummary }) {
 }
 
 const overview = (summary: GraphSummary) => <CaseOverview summary={summary} />;
+
+/** How long after a live graph change the graph is loaded again. */
+const LIVE_RELOAD_MS = 800;
 
 /** A case's graph: what the API returns, never demo data. Editors add and delete by hand. */
 export function GraphTab() {
@@ -202,6 +206,36 @@ export function GraphTab() {
       );
     },
     [caseId],
+  );
+  // Someone else (or a Shuttle) changed the graph: load it again, a moment
+  // later so a burst of changes is one reload. Your own changes are already shown.
+  const liveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useLiveHint((hint) => {
+    if (hint.kind !== "graph" && hint.kind !== "resync") return;
+    if (hint.by !== null && hint.by === userId) return;
+    if (liveTimer.current !== null) return;
+    liveTimer.current = setTimeout(() => {
+      liveTimer.current = null;
+      getCaseGraph(caseId, { limit: DEFAULT_GRAPH_LIMIT }).then(
+        (graph) => {
+          setLoad((previous) =>
+            previous.kind === "ready"
+              ? { ...previous, data: toInvestigationGraph(graph), truncated: graph.truncated }
+              : previous,
+          );
+          setRevision((n) => n + 1);
+        },
+        () => {
+          // The next change, or a reload, tries again.
+        },
+      );
+    }, LIVE_RELOAD_MS);
+  });
+  useEffect(
+    () => () => {
+      if (liveTimer.current !== null) clearTimeout(liveTimer.current);
+    },
+    [],
   );
   const jobs = useCaseJobs(caseId, onJobFinished);
   const { start: startJob } = jobs;

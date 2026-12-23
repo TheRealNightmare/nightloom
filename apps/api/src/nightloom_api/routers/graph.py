@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from fastapi.exceptions import RequestValidationError
 from neo4j.exceptions import DriverError, Neo4jError
 from pydantic import ValidationError
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from nightloom_api.audit import service as audit
@@ -47,8 +48,10 @@ from nightloom_api.graph.schemas import (
     RelationshipCreate,
     RelationshipOut,
 )
+from nightloom_api.infra.cache import get_cache
 from nightloom_api.infra.db import get_session, get_sessionmaker
 from nightloom_api.infra.graph import get_graph_repository
+from nightloom_api.live import events as live
 from nightloom_core.entities import EntityType, Sensitivity, build_entity, sensitivity_of
 from nightloom_core.normalize import NormalizationError, parse_key
 from nightloom_core.provenance import manual_observation
@@ -58,6 +61,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/cases/{case_id}", tags=["graph"])
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
+Cache = Annotated[Redis, Depends(get_cache)]
 Sessionmaker = Annotated[async_sessionmaker[AsyncSession], Depends(get_sessionmaker)]
 Graph = Annotated[GraphRepository, Depends(get_graph_repository)]
 Readable = Annotated[CaseAccess, Depends(case_access(Capability.READ))]
@@ -195,6 +199,7 @@ async def create_entity(
     db: DbSession,
     make_session: Sessionmaker,
     graph: Graph,
+    cache: Cache,
 ) -> EntityOut:
     """Add an entity by hand (editors and owners; the case must be open).
 
@@ -252,6 +257,7 @@ async def create_entity(
             },
         )
         await db.commit()
+    await live.case_changed(cache, access.case.id, live.Kind.GRAPH, by=access.user.id)
     if not record.created:
         response.status_code = status.HTTP_200_OK
     return EntityOut.build(record)
@@ -279,7 +285,12 @@ async def get_entity(key: str, access: Readable, graph: Graph) -> EntityDetailOu
     "/entities/{key:path}", status_code=status.HTTP_204_NO_CONTENT, responses=_WRITE_ERRORS
 )
 async def delete_entity(
-    key: str, access: EditableLocked, db: DbSession, make_session: Sessionmaker, graph: Graph
+    key: str,
+    access: EditableLocked,
+    db: DbSession,
+    make_session: Sessionmaker,
+    graph: Graph,
+    cache: Cache,
 ) -> None:
     """Delete an entity and its relationships (editors and owners; the case must be open)."""
     await ensure_open(db, access)
@@ -313,6 +324,11 @@ async def delete_entity(
             details={"type": deleted.type.value, **key_details(key, deleted.sensitivity)},
         )
         await db.commit()
+    await live.case_changed(cache, access.case.id, live.Kind.GRAPH, by=access.user.id)
+    # Its comments went with it.
+    await live.case_changed(
+        cache, access.case.id, live.Kind.COMMENTS, by=access.user.id, entity=key
+    )
 
 
 # --- relationships ------------------------------------------------------------------------
@@ -341,6 +357,7 @@ async def create_relationship(
     db: DbSession,
     make_session: Sessionmaker,
     graph: Graph,
+    cache: Cache,
 ) -> RelationshipOut:
     """Connect two entities of this case (editors and owners; the case must be open).
 
@@ -402,6 +419,7 @@ async def create_relationship(
     except (EndpointNotFoundError, RelationshipNotAllowedError) as error:
         await db.rollback()
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from error
+    await live.case_changed(cache, access.case.id, live.Kind.GRAPH, by=access.user.id)
     if not record.created:
         response.status_code = status.HTTP_200_OK
     return RelationshipOut.build(record)

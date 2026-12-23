@@ -95,6 +95,12 @@ def test_main_runs_uvicorn(
     assert calls == [
         (
             ("nightloom_api.main:app",),
-            {"host": "127.0.0.1", "port": 8000, "reload": expected_reload, "log_level": "info"},
+            {
+                "host": "127.0.0.1",
+                "port": 8000,
+                "reload": expected_reload,
+                "log_level": "info",
+                "timeout_graceful_shutdown": 5,
+            },
         )
     ]
