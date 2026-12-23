@@ -24,6 +24,7 @@ from nightloom_api.routers import (
     ai,
     ai_agent,
     ai_summaries,
+    api_tokens,
     audit,
     auth,
     cases,
@@ -141,6 +142,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(comments.router, prefix=resolved.api_prefix)
     app.include_router(comments.mentions_router, prefix=resolved.api_prefix)
     app.include_router(live.router, prefix=resolved.api_prefix)
+    app.include_router(api_tokens.router, prefix=resolved.api_prefix)
     return app
 
 

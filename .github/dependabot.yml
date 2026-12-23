@@ -25,7 +25,7 @@ updates:
       python:
         update-types: [minor, patch]
 
-  # pnpm workspace (root package.json + apps/web), from pnpm-lock.yaml.
+  # pnpm workspace (root package.json, apps/web, apps/extension), from pnpm-lock.yaml.
   - package-ecosystem: npm
     directory: /
     schedule:

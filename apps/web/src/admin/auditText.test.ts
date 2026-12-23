@@ -156,6 +156,14 @@ describe("describeAuditEvent", () => {
     [ev("pattern.create", { name: "Mail first" }), "saved the pattern Mail first"],
     [ev("pattern.update", { name: "Mail" }), "changed the pattern Mail"],
     [ev("pattern.delete", {}), "deleted the pattern"],
+    [
+      ev("api_token.create", { name: "Laptop", prefix: "nlt_ab12cd", days: 90 }),
+      "created the API token Laptop (nlt_ab12cd…)",
+    ],
+    [
+      ev("api_token.delete", { name: "Laptop", prefix: "nlt_ab12cd" }),
+      "deleted the API token Laptop (nlt_ab12cd…)",
+    ],
     [ev("webhook.create", { host: "hooks.slack.com" }), "added a webhook to hooks.slack.com"],
     [ev("webhook.update", { host: "n8n.example.org" }), "changed the webhook to n8n.example.org"],
     [ev("webhook.delete", {}), "deleted the webhook to a URL"],

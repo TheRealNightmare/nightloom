@@ -6,9 +6,10 @@
     scripts/bump-version.py 0.2.0 --no-lock
 
 Edits the same files that scripts/check-versions.py checks (every workspace
-pyproject.toml, apps/web/package.json and the NIGHTLOOM_VERSION example in
-.env.example), changing only their version line, then runs `uv lock` and
-`pnpm install --lockfile-only` so uv.lock and pnpm-lock.yaml agree. Python
+pyproject.toml, apps/web/package.json, apps/extension/package.json and the
+NIGHTLOOM_VERSION example in .env.example), changing only their version line,
+then runs `uv lock` and `pnpm install --lockfile-only` so uv.lock and
+pnpm-lock.yaml agree. Python
 manifests get the PEP 440 spelling of a release candidate (0.2.0rc1), the
 others the SemVer one (0.2.0-rc.1).
 Shuttle versions (ShuttleMeta.version) are not touched. Does not commit.

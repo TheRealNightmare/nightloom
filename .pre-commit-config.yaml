@@ -56,3 +56,16 @@ repos:
         language: system
         files: ^apps/web/.*\.(ts|tsx|js|jsx|mjs|cjs)$
         pass_filenames: false
+      # The browser extension (apps/extension), the same way.
+      - id: extension-prettier
+        name: prettier (extension)
+        entry: pnpm --dir apps/extension exec prettier --check .
+        language: system
+        files: ^apps/extension/
+        pass_filenames: false
+      - id: extension-eslint
+        name: eslint (extension)
+        entry: pnpm --dir apps/extension exec eslint . --max-warnings=0
+        language: system
+        files: ^apps/extension/.*\.(ts|js|mjs)$
+        pass_filenames: false

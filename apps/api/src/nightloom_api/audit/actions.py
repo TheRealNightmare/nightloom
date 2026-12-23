@@ -105,6 +105,8 @@ class AuditAction(StrEnum):
     EVIDENCE_UPLOAD = "evidence.upload"
     EVIDENCE_REMOVE = "evidence.remove"
     EVIDENCE_EXPORT = "evidence.export"
+    API_TOKEN_CREATE = "api_token.create"  # noqa: S105 - an action name
+    API_TOKEN_DELETE = "api_token.delete"  # noqa: S105 - an action name
 
 
 class AuditOutcome(StrEnum):
@@ -132,6 +134,7 @@ class TargetType(StrEnum):
     OPENCTI_SERVER = "opencti_server"
     COMMENT = "comment"
     COMMENT_THREAD = "comment_thread"
+    API_TOKEN = "api_token"  # noqa: S105 - a target type
     SCAN_SCHEDULE = "scan_schedule"
     OWNERSHIP = "ownership"
     CT_WATCH = "ct_watch"

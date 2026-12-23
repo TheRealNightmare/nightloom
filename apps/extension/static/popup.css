@@ -1,0 +1,170 @@
+/* The Nightloom popup: the web app's warm clay colours, light and dark. */
+:root {
+  color-scheme: light dark;
+  --bg: #f5efe6;
+  --surface: #fbf7f1;
+  --text: #2b2520;
+  --muted: #6e6259;
+  --line: #e2d8cb;
+  --brass: #8a5a14;
+  --on-brass: #fffaf2;
+  --danger: #a3341f;
+  --ok: #2f6b3a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1d1915;
+    --surface: #27221d;
+    --text: #efe7dc;
+    --muted: #b3a697;
+    --line: #3b342d;
+    --brass: #e0b45c;
+    --on-brass: #1d1915;
+    --danger: #f08a73;
+    --ok: #8cc79a;
+  }
+}
+
+body {
+  width: 360px;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    14px/1.45 system-ui,
+    sans-serif;
+}
+
+main {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px 16px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 18px;
+}
+
+h2 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+section {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+form {
+  display: grid;
+  gap: 6px;
+}
+
+label {
+  font-weight: 600;
+}
+
+input[type="text"],
+input[type="password"],
+select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+button {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--brass);
+  color: var(--on-brass);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+button.link {
+  min-height: 0;
+  padding: 0;
+  background: none;
+  color: var(--brass);
+  text-decoration: underline;
+  justify-self: start;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+
+fieldset.choices {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+}
+
+.choice {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.choice label {
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+}
+
+.status {
+  margin: 0;
+  color: var(--ok);
+}
+
+.status:empty,
+.error:empty {
+  display: none;
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

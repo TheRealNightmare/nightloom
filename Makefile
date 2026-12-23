@@ -66,6 +66,7 @@ ALEMBIC := uv run alembic -c apps/api/alembic.ini
 
 # Web frontend (pnpm workspace at the repository root; app in apps/web).
 WEB := pnpm --dir apps/web
+EXT := pnpm --dir apps/extension
 
 # Python versions the shared entity model (packages/core) is tested on by
 # `make test-core-compat` and the CI `core-compat` job: the oldest and newest
@@ -84,6 +85,7 @@ CORE_COMPAT_RUN = uv run --python $(1) --no-project --with ./packages/core \
 	up deps-up down logs ps reset compose-config migrate revision create-admin \
 	secrets deploy-pull backup restore test-edge test-nginx-edge test-backup-restore \
 	web-install web-dev web-lint web-fmt web-typecheck web-test web-build web-size check-web e2e \
+	extension-lint extension-typecheck extension-test extension-build extension-zip check-extension \
 	screenshots
 
 help: ## Show this help
@@ -127,7 +129,7 @@ test-network: ## Run the opt-in tests that use the real internet (public DNS res
 
 check: lint typecheck test ## Run lint, typecheck and tests (Python)
 
-check-all: check-versions check check-web ## Run every check: versions, Python and web
+check-all: check-versions check check-web check-extension ## Run every check: versions, Python, web and the browser extension
 
 check-versions: ## Check that every package has the same version (scripts/check-versions.py)
 	@python3 scripts/check-versions.py
@@ -222,6 +224,29 @@ web-size: ## Check the built bundle against apps/web/bundle-budget.json (after w
 	$(WEB) size
 
 check-web: web-lint web-typecheck web-test ## Run lint, typecheck and tests (web)
+
+extension-lint: ## Lint the browser extension (ESLint) and check formatting (Prettier)
+	$(EXT) exec eslint . --max-warnings=0
+	$(EXT) exec prettier --check .
+
+extension-typecheck: ## Type-check the browser extension (tsc, strict)
+	$(EXT) typecheck
+
+extension-test: ## Run the browser extension's tests with coverage
+	$(EXT) test:coverage
+
+extension-build: ## Build the browser extension into apps/extension/dist (load it unpacked from there)
+	rm -rf apps/extension/dist
+	$(EXT) build
+
+extension-zip: extension-build ## Package the extension as apps/extension/nightloom-extension-<version>.zip
+	@version=$$(node -p "require('./apps/extension/package.json').version"); \
+		archive="nightloom-extension-$$version.zip"; \
+		rm -f "apps/extension/$$archive"; \
+		cd apps/extension/dist && python3 -m zipfile -c "../$$archive" * && \
+		echo "Wrote apps/extension/$$archive"
+
+check-extension: extension-lint extension-typecheck extension-test ## Run lint, typecheck and tests (browser extension)
 
 # Browser end-to-end tests (Playwright, apps/web/e2e/) against the running
 # stack. The account comes from NIGHTLOOM_E2E_EMAIL / NIGHTLOOM_E2E_PASSWORD in

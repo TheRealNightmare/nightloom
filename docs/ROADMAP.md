@@ -155,5 +155,5 @@ Complete (0.7.0), except pushing to OpenCTI, which moved to M8.
 - [x] Collaboration
   - [x] Comments on entities: threads in the side panel, written by editors and owners; @mentions of members with an inbox and an unread count
   - [x] Live updates and presence: see who else is in a case, and graph and comment changes as they happen
-- [ ] Browser extension
+- [x] Browser extension: send a page's domain and address, entities in selected text and screenshots to a case, with personal API tokens
 - [ ] Shuttle registry

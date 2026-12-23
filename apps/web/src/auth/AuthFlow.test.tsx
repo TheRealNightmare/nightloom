@@ -290,6 +290,7 @@ describe("user menu keyboard", () => {
     const patterns = screen.getByRole("menuitem", { name: "Patterns" });
     const mentions = screen.getByRole("menuitem", { name: "Mentions" });
     const ai = screen.getByRole("menuitem", { name: "AI providers" });
+    const tokens = screen.getByRole("menuitem", { name: "API tokens" });
     const change = screen.getByRole("menuitem", { name: "Change password" });
     const signOut = screen.getByRole("menuitem", { name: "Sign out" });
     expect(patterns).toHaveFocus();
@@ -297,6 +298,8 @@ describe("user menu keyboard", () => {
     expect(mentions).toHaveFocus();
     await userEvent.keyboard("{ArrowDown}");
     expect(ai).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(tokens).toHaveFocus();
     await userEvent.keyboard("{ArrowDown}");
     expect(change).toHaveFocus();
     await userEvent.keyboard("{ArrowDown}");

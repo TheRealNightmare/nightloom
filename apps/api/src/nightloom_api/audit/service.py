@@ -55,8 +55,10 @@ class Actor:
     ip: str | None
 
     @classmethod
-    def for_user(cls, user: User, ip: str | None) -> "Actor":
-        return cls(user_id=user.id, label=user.email, ip=ip)
+    def for_user(cls, user: User, ip: str | None, *, via_token: str | None = None) -> "Actor":
+        """A signed-in user; ``via_token`` is the prefix of the API token they used, if any."""
+        label = user.email if via_token is None else f"{user.email} via token {via_token}"
+        return cls(user_id=user.id, label=label, ip=ip)
 
     @classmethod
     def anonymous(cls, ip: str | None) -> "Actor":

@@ -55,11 +55,11 @@ jobs:
           path: ~/.cache/pre-commit
           key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
 
-      # mypy runs in its own job below; the web hooks (Prettier, ESLint) run
-      # in the `web` job, which has Node and the pnpm dependencies.
+      # mypy runs in its own job below; the web and extension hooks (Prettier,
+      # ESLint) run in the `web` job, which has Node and the pnpm dependencies.
       - run: uv run pre-commit run --all-files --show-diff-on-failure
         env:
-          SKIP: mypy,web-prettier,web-eslint
+          SKIP: mypy,web-prettier,web-eslint,extension-prettier,extension-eslint
 
   typecheck:
     name: Type check
@@ -232,6 +232,11 @@ jobs:
       - run: make web-build
       # The 2D graph's bundle and the lazily loaded 3D view stay within budget.
       - run: make web-size
+      # The browser extension (apps/extension): same checks, then its zip.
+      - run: make extension-lint
+      - run: make extension-typecheck
+      - run: make extension-test
+      - run: make extension-zip
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
@@ -240,6 +245,14 @@ jobs:
           path: apps/web/coverage/
           retention-days: 14
           if-no-files-found: warn
+
+      # Load it unpacked, or install the zip in a browser that allows it.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: browser-extension
+          path: apps/extension/nightloom-extension-*.zip
+          retention-days: 14
+          if-no-files-found: error
 
   docker:
     name: Docker
