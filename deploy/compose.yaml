@@ -204,6 +204,8 @@ services:
       # Webhooks: the address people open (links in events), and private receivers.
       NIGHTLOOM_PUBLIC_URL: ${NIGHTLOOM_PUBLIC_URL:-}
       NIGHTLOOM_WEBHOOKS_ALLOW_PRIVATE: ${NIGHTLOOM_WEBHOOKS_ALLOW_PRIVATE:-false}
+      # The community Shuttle index (shown to admins; set empty: never fetched).
+      NIGHTLOOM_SHUTTLE_INDEX_URL: ${NIGHTLOOM_SHUTTLE_INDEX_URL-https://raw.githubusercontent.com/TheRealNightmare/nightloom/main/registry/index.json}
       # Trust X-Forwarded-For / X-Forwarded-Proto only from the `web` proxy's
       # fixed address (see `networks` below), so the API sees the real client
       # IP behind nginx while a client cannot spoof it. Never "*".
@@ -285,6 +287,8 @@ services:
       # Webhooks: links in events, and whether private receivers are allowed (the worker sends them).
       NIGHTLOOM_PUBLIC_URL: ${NIGHTLOOM_PUBLIC_URL:-}
       NIGHTLOOM_WEBHOOKS_ALLOW_PRIVATE: ${NIGHTLOOM_WEBHOOKS_ALLOW_PRIVATE:-false}
+      # The community Shuttle index (the worker fetches it when an admin asks).
+      NIGHTLOOM_SHUTTLE_INDEX_URL: ${NIGHTLOOM_SHUTTLE_INDEX_URL-https://raw.githubusercontent.com/TheRealNightmare/nightloom/main/registry/index.json}
     # The default network, and the internal one the browser service is on.
     networks:
       - default

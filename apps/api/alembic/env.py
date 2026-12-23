@@ -26,6 +26,7 @@ import nightloom_api.monitoring.models
 import nightloom_api.opencti.models
 import nightloom_api.ownership.models
 import nightloom_api.scans.models
+import nightloom_api.shuttle_registry.models
 import nightloom_api.views.models
 import nightloom_api.webhooks.models  # noqa: F401
 from nightloom_api.config import get_settings

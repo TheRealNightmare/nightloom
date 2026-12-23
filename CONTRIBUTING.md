@@ -464,4 +464,15 @@ Test the real client separately by replacing what it wraps (the DNS tests give `
 
 ### Adding a built-in Shuttle
 
-Put it in `shuttles/<name>/` (package `nightloom-shuttle-<name>`, Apache-2.0, with a `README.md`, `py.typed` and tests in `shuttles/<name>/tests/`). The uv workspace picks up every directory under `shuttles/`. Add it as a dependency of `apps/worker/pyproject.toml`, add its `pyproject.toml` to the bind mounts in `apps/api/Dockerfile`, and add its `src` and `tests` to `[tool.mypy]` in the root `pyproject.toml` and its import name to `--cov` and to Ruff's `known-first-party` there, and add its name to the list the CI `docker` job checks in the image. List it under [Built-in Shuttles](#built-in-shuttles) and in the README. `make check` then lints, type-checks and tests it with the rest.
+Put it in `shuttles/<name>/` (package `nightloom-shuttle-<name>`, Apache-2.0, with a `README.md`, `py.typed` and tests in `shuttles/<name>/tests/`). The uv workspace picks up every directory under `shuttles/`. Add it as a dependency of `apps/worker/pyproject.toml`, add its `pyproject.toml` to the bind mounts in `apps/api/Dockerfile`, and add its `src` and `tests` to `[tool.mypy]` in the root `pyproject.toml` and its import name to `--cov` and to Ruff's `known-first-party` there, add its name to the list the CI `docker` job checks in the image, and add its package to `BUILT_IN_PACKAGES` in `apps/api/src/nightloom_api/shuttle_registry/service.py` (otherwise it is treated as third-party and stays off; a test checks the list against `shuttles/`). List it under [Built-in Shuttles](#built-in-shuttles) and in the README. `make check` then lints, type-checks and tests it with the rest.
+
+### Publishing a third-party Shuttle
+
+A Shuttle does not have to live in this repository. Publish it as its own package on PyPI, named `nightloom-shuttle-<name>`, that depends on `nightloom-sdk` and declares its class under the `nightloom.shuttles` entry point:
+
+```toml
+[project.entry-points."nightloom.shuttles"]
+example-lookup = "nightloom_shuttle_example:ExampleLookup"
+```
+
+Operators install it into their backend image (see [Third-party Shuttles](docs/DEPLOYMENT.md#third-party-shuttles)), and it stays off until an admin enables it. To have it listed under *Admin → Shuttles*, add an entry to [`registry/index.json`](registry/index.json) in a pull request; [`registry/README.md`](registry/README.md) has the fields and the rules.

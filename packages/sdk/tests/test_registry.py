@@ -140,6 +140,21 @@ def test_installed_built_in_shuttle_is_discovered() -> None:
     shuttle = registry.get("registrable-domain")
     assert shuttle is not None
     assert shuttle.meta.network is False
+    origin = registry.origin("registrable-domain")
+    assert origin is not None
+    assert origin.package == "nightloom-shuttle-registrable-domain"
+    assert origin.version
+
+
+def test_registry_without_some_shuttles() -> None:
+    registry = ShuttleRegistry.discover()
+    smaller = registry.without(["dns", "not-installed"])
+    assert "dns" in registry and "dns" not in smaller
+    assert len(smaller) == len(registry) - 1
+    assert smaller.origin("rdap") == registry.origin("rdap")
+    # An entry point without a distribution, or a Shuttle added directly: no origin.
+    assert ShuttleRegistry.discover(found=[point("alpha", "Alpha")]).origin("alpha") is None
+    assert ShuttleRegistry([Alpha]).origin("alpha") is None
 
 
 def test_built_in_shuttles_cache_lifetimes() -> None:

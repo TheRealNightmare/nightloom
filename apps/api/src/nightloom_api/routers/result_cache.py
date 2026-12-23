@@ -19,16 +19,16 @@ from nightloom_api.auth.deps import AdminUser, client_ip
 from nightloom_api.cases.access import Capability, CaseAccess, case_access
 from nightloom_api.config import Settings, get_settings
 from nightloom_api.infra.db import get_session
-from nightloom_api.jobs import result_cache, service
+from nightloom_api.jobs import result_cache
 from nightloom_api.jobs.schemas import ResultCacheCleared, ResultCacheOut, ShuttleCacheStatsOut
+from nightloom_api.shuttle_registry.deps import UsableRegistry
 from nightloom_sdk.meta import NAME_MAX_LENGTH
-from nightloom_sdk.registry import ShuttleRegistry
 
 admin_router = APIRouter(prefix="/admin/result-cache", tags=["result cache"])
 case_router = APIRouter(prefix="/cases/{case_id}/result-cache", tags=["result cache"])
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
-Registry = Annotated[ShuttleRegistry, Depends(service.get_shuttle_registry)]
+Registry = UsableRegistry
 Owner = Annotated[CaseAccess, Depends(case_access(Capability.MANAGE))]
 
 

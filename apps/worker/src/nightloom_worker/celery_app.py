@@ -84,6 +84,7 @@ from nightloom_api.jobs.queue import (
     MISP_TEST_TASK_NAME,
     OPENCTI_PUSH_TASK_NAME,
     OPENCTI_TEST_TASK_NAME,
+    SHUTTLE_INDEX_TASK_NAME,
     TASK_NAME,
     CeleryJobQueue,
     create_celery,
@@ -96,8 +97,10 @@ from nightloom_api.opencti import service as opencti
 from nightloom_api.ownership import service as ownership
 from nightloom_api.scans import schedules
 from nightloom_api.scans import service as scans
+from nightloom_api.shuttle_registry.service import usable_with
 from nightloom_sdk.meta import MAX_TIMEOUT_SECONDS
 from nightloom_sdk.registry import RegistryError, default_registry
+from nightloom_worker import shuttle_index
 from nightloom_worker.ai import (
     TOO_LONG,
     fail_unfinished_agent_reply,
@@ -208,7 +211,7 @@ async def release_after(
             queue,
             user_id=row.requested_by,
             limit=settings.max_active_jobs_per_user,
-            registry=default_registry(),
+            registry=await usable_with(sessionmaker, default_registry()),
         )
     finally:
         queue.close()
@@ -235,7 +238,7 @@ async def _with_config(settings: Settings, job_id: uuid.UUID, *, abandoned: bool
         config = RunnerConfig(
             sessionmaker=sessionmaker,
             graph=GraphRepository(driver),
-            registry=default_registry(),
+            registry=await usable_with(sessionmaker, default_registry()),
             cache_scope=result_cache.CacheScope(settings.result_cache_scope),
             cache_max_entry_bytes=settings.result_cache_max_entry_bytes,
             prover=default_prover(),
@@ -439,6 +442,20 @@ def test_misp_server_task(server_id: str) -> str | None:
     return run_bounded(_test_misp(get_settings(), parsed))
 
 
+async def _fetch_shuttle_index(settings: Settings) -> str:
+    engine = db_infra.create_engine(settings)
+    try:
+        return await shuttle_index.fetch_index(db_infra.create_sessionmaker(engine), settings)
+    finally:
+        await bounded(engine.dispose(), CLOSE_SECONDS, "Closing the database engine")
+
+
+@app.task(name=SHUTTLE_INDEX_TASK_NAME, acks_late=True)
+def fetch_shuttle_index_task() -> str | None:
+    """Read the community Shuttle registry index (an admin asked for it)."""
+    return run_bounded(_fetch_shuttle_index(get_settings()))
+
+
 async def _push_opencti(settings: Settings, push_id: uuid.UUID, *, abandoned: bool) -> str | None:
     engine = db_infra.create_engine(settings)
     driver = graph_infra.create_driver(settings)
@@ -500,7 +517,7 @@ async def _agent_reply(settings: Settings, message_id: uuid.UUID, *, abandoned: 
             settings,
             message_id,
             lambda case_id: ai_summary.read_case_graph(graph, case_id),
-            default_registry(),
+            await usable_with(sessionmaker, default_registry()),
         )
     finally:
         await bounded(driver.close(), CLOSE_SECONDS, "Closing the Neo4j driver")
@@ -692,7 +709,7 @@ async def release_all_runs(settings: Settings) -> int:
                 queue,
                 user_id=user_id,
                 limit=settings.max_active_jobs_per_user,
-                registry=default_registry(),
+                registry=await usable_with(sessionmaker, default_registry()),
             )
     finally:
         queue.close()
@@ -751,7 +768,7 @@ async def sweep_monitoring(settings: Settings) -> tuple[int, int] | None:
         try:
             sessionmaker = db_infra.create_sessionmaker(engine)
             now = clock.utcnow()
-            registry = default_registry()
+            registry = await usable_with(sessionmaker, default_registry())
             limit = settings.max_active_jobs_per_user
             alerts, checks = await monitoring.sweep(
                 sessionmaker, queue, now, registry=registry, limit=limit

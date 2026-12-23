@@ -63,6 +63,7 @@ class RecordingJobQueue:
         self.misp_tests: list[uuid.UUID] = []
         self.opencti_pushes: list[uuid.UUID] = []
         self.opencti_tests: list[uuid.UUID] = []
+        self.shuttle_index_fetches = 0
         self.fail = False
 
     async def enqueue(self, job_id: uuid.UUID, *, timeout_seconds: int) -> None:
@@ -114,6 +115,11 @@ class RecordingJobQueue:
         if self.fail:
             raise ConnectionError("broker unavailable")
         self.opencti_tests.append(server_id)
+
+    async def enqueue_shuttle_index(self) -> None:
+        if self.fail:
+            raise ConnectionError("broker unavailable")
+        self.shuttle_index_fetches += 1
 
     def close(self) -> None:
         pass
@@ -300,7 +306,8 @@ async def _reset_state(infra: Infra) -> None:
         await conn.execute(
             text(
                 "TRUNCATE audit_events, jobs, result_cache, ownership_verifications, scan_runs, "
-                "scan_profiles, case_members, cases, users, sessions RESTART IDENTITY CASCADE"
+                "scan_profiles, case_members, cases, users, sessions, shuttle_approvals, "
+                "shuttle_index RESTART IDENTITY CASCADE"
             )
         )
         await conn.execute(
