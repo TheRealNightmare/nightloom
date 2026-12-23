@@ -13,7 +13,7 @@
 # answered by the worker through its guarded HTTP client. Clients may not set
 # unsafe launch options (no --unsafe).
 
-ARG PLAYWRIGHT_VERSION=1.65.1
+ARG PLAYWRIGHT_VERSION=1.66.1
 FROM mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble
 
 ARG PLAYWRIGHT_VERSION

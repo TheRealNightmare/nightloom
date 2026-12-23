@@ -18,7 +18,7 @@ Pages are drawn by Playwright's browser server in the optional `browser` Compose
 - redirects are handed back to the browser, so each hop is checked again;
 - cookies are never sent and `Set-Cookie` is never passed on.
 
-The browser context is fresh for every page (no cookies or storage), blocks service workers, refuses downloads and closes pop-up windows. `NIGHTLOOM_BROWSER_URL` (default `ws://browser:3000/`) says where the service is. The Python `playwright` package must match the service's Playwright in major and minor version (1.65).
+The browser context is fresh for every page (no cookies or storage), blocks service workers, refuses downloads and closes pop-up windows. `NIGHTLOOM_BROWSER_URL` (default `ws://browser:3000/`) says where the service is. The Python `playwright` package must match the service's Playwright in major and minor version (1.66).
 
 ## The perceptual hash
 

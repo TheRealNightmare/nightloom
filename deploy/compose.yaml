@@ -45,7 +45,7 @@ services:
       start_period: 20s
 
   neo4j:
-    image: neo4j:2026.10.2-community
+    image: neo4j:2026.11.0-community
     restart: unless-stopped
     environment:
       NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?set NEO4J_PASSWORD in .env}

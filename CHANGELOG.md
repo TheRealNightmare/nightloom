@@ -23,6 +23,7 @@ How releases are cut is described in [docs/RELEASING.md](docs/RELEASING.md).
 - `NIGHTLOOM_BACKEND_IMAGE` (optional) swaps the production backend image for one you built on the release with extra Shuttles; `GET /shuttles` lists only Shuttles that may run.
 - The API's container gives open requests 5 seconds on shutdown (`--timeout-graceful-shutdown 5`), as live update streams never end by themselves.
 - The bundle-size check counts only the stylesheets the measured pages load, not those of pages loaded on demand.
+- Updated FastAPI 0.168, idna 3.22 and Playwright 1.66, in the worker and in the browser service, which must match (rebuilt by the next `make up SCREENSHOTS=1` or `make deploy-pull`); Neo4j 2026.11.0 (no data changes).
 - Updated images: Valkey 9.2.2, SeaweedFS 4.58, rclone 1.76.1 and cloudflared 2026.12.2 (pulled with the next `make deploy-pull`; no data changes).
 - Updated dependencies: httpx 0.29, SQLAlchemy 2.1.10, uvicorn 0.58, pydantic 2.14.4; for the web app sigma 4.1, React Router 8.5.5, Vite 8.4 and the test and lint tools. ESLint 10, TypeScript 7 and `types-aiobotocore` 3 wait for the tools that depend on them (`eslint-plugin-jsx-a11y`, `typescript-eslint`, `aioboto3`).
 

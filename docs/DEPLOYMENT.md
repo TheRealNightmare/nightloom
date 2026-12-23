@@ -327,7 +327,7 @@ Every image the stack uses publishes `linux/arm64`:
 | Image | Used for | arm64 |
 | --- | --- | --- |
 | `postgres:18.7-alpine` | PostgreSQL | yes |
-| `neo4j:2026.10.2-community` | Neo4j | yes (no 32-bit ARM) |
+| `neo4j:2026.11.0-community` | Neo4j | yes (no 32-bit ARM) |
 | `valkey/valkey:9.2.2-alpine` | Valkey | yes |
 | `chrislusf/seaweedfs:4.58` | object storage | yes |
 | `caddy:2.11.9-alpine` | HTTPS edge (`https` profile) | yes |

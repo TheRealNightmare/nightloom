@@ -114,7 +114,7 @@ jobs:
           --health-timeout 3s
           --health-retries 10
       neo4j:
-        image: neo4j:2026.10.2-community
+        image: neo4j:2026.11.0-community
         env:
           NEO4J_AUTH: neo4j/ci-neo4j-password
           NEO4J_server_memory_heap_initial__size: 512m
