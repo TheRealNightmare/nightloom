@@ -7,7 +7,7 @@ Nightloom's shared entity model, used by the API (and later the worker and Shutt
 - `nightloom_core.relationships`: `RelationType` and the allow-list of (source type, target type) pairs; `validate_relationship()`.
 - `nightloom_core.provenance`: `Observation` (source, time, confidence, Admiralty rating, evidence reference, note) and the defaults for entries made by hand.
 
-See the "Data model" section of [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#data-model) for the rules. The tests (`packages/core/tests/`) need no services; run them with `make test-unit` or `make test` from the repository root.
+See [the data model](../../docs/architecture/data-model.md#data-model) for the rules. The tests (`packages/core/tests/`) need no services; run them with `make test-unit` or `make test` from the repository root.
 
 ```python
 from nightloom_core.entities import EntityType, build_entity

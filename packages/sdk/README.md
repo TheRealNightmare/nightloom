@@ -14,6 +14,6 @@ The Shuttle SDK (import `nightloom_sdk`): everything needed to write a Nightloom
 - `nightloom_sdk.redaction`: `is_redacted()` and the one list of `REDACTION_MARKERS` (`REDACTED`, `Data Protected`, `GDPR`, …), for Shuttles that must not turn a withheld value into an entity.
 - `nightloom_sdk.testing`: `entity_input()`, `fake_context()`, `collect()` and `assert_declared()` for unit tests without services or network.
 
-See "Writing a Shuttle" in [CONTRIBUTING.md](../../CONTRIBUTING.md#writing-a-shuttle) and the [Shuttle contract](../../docs/ARCHITECTURE.md#shuttle-contract).
+See "Writing a Shuttle" in [CONTRIBUTING.md](../../CONTRIBUTING.md#writing-a-shuttle) and the [Shuttle contract](../../docs/architecture/shuttles.md#shuttle-contract).
 
 Licensed under the Apache License 2.0, like the rest of Nightloom.

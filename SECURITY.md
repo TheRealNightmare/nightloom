@@ -26,7 +26,7 @@ The maintainers will acknowledge your report, investigate, and coordinate a fix 
 
 ## Security design
 
-How authentication works (server-side sessions, CSRF protection, password hashing, roles and sign-in rate limits) is described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#authentication). Reading it first makes a report easier to write and to triage.
+How authentication works (server-side sessions, CSRF protection, password hashing, roles and sign-in rate limits) is described in [the architecture docs](docs/architecture/access.md#authentication). Reading it first makes a report easier to write and to triage.
 
 ## Deploying securely
 

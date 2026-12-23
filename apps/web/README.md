@@ -2,7 +2,7 @@
 
 The Nightloom UI: React + Vite + TypeScript, with the investigation graph rendered by [Sigma.js](https://www.sigmajs.org/) on top of [graphology](https://graphology.github.io/).
 
-Users sign in with an account created by an admin (see [Web authentication flow](../../docs/ARCHITECTURE.md#web-authentication-flow)) and work in **cases** (see the [web routes](../../docs/ARCHITECTURE.md#web-ui)). A case's _Graph_ tab shows the case's real graph, where editors add entities and relationships by hand; the built-in, clearly labelled **demo graph** (fictional `example.org` data) lives at `/demo`. Both use the same graph view (see [Graph view](../../docs/ARCHITECTURE.md#graph-view)).
+Users sign in with an account created by an admin (see [Web authentication flow](../../docs/architecture/access.md#web-authentication-flow)) and work in **cases** (see the [web routes](../../docs/architecture/web-ui.md#web-ui)). A case's _Graph_ tab shows the case's real graph, where editors add entities and relationships by hand; the built-in, clearly labelled **demo graph** (fictional `example.org` data) lives at `/demo`. Both use the same graph view (see [Graph view](../../docs/architecture/web-ui.md#graph-view)).
 
 ## Development
 

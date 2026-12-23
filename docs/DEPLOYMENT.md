@@ -85,7 +85,7 @@ Cloudflare terminates TLS, so Cloudflare can see the traffic between your users 
 
 6. In Cloudflare, enable **SSL/TLS → Edge Certificates → Always Use HTTPS**. Also consider **HSTS** there: in this mode Caddy is not running, so Nightloom does not send HSTS itself.
 
-`make secrets` sets `NIGHTLOOM_EDGE=cloudflared` and `COMPOSE_PROFILES=tunnel`. nginx then trusts `CF-Connecting-IP`, but only from the cloudflared container's fixed address (`172.30.0.12`). The audit log and the sign-in rate limits therefore see each user's real address. Change both variables together if you ever switch edges. See [Behind the production edge](ARCHITECTURE.md#authentication).
+`make secrets` sets `NIGHTLOOM_EDGE=cloudflared` and `COMPOSE_PROFILES=tunnel`. nginx then trusts `CF-Connecting-IP`, but only from the cloudflared container's fixed address (`172.30.0.12`). The audit log and the sign-in rate limits therefore see each user's real address. Change both variables together if you ever switch edges. See [Behind the production edge](architecture/access.md#authentication).
 
 ## Secrets
 
@@ -264,7 +264,7 @@ A model server in another Compose project or on the host must be reachable from 
 
 ## Webhooks
 
-Case owners can send a case's events (new certificate alerts, runs that ended, scheduled runs that found something) to Slack, Discord or any service that takes a signed JSON POST: *Settings → Webhooks* in a case. See [Webhooks](ARCHITECTURE.md#webhooks).
+Case owners can send a case's events (new certificate alerts, runs that ended, scheduled runs that found something) to Slack, Discord or any service that takes a signed JSON POST: *Settings → Webhooks* in a case. See [Webhooks](architecture/integrations.md#webhooks).
 
 ```sh
 # Links in events point here (without it they are paths such as /cases/<id>/graph).
@@ -278,11 +278,11 @@ By default webhooks go only to public HTTPS addresses, checked again when the wo
 
 ## MISP
 
-Admins connect MISP servers under *Admin → MISP*; case owners then push a case as one MISP event from *Settings → Send to MISP*. See [Pushing to MISP](ARCHITECTURE.md#pushing-to-misp). The API keys are encrypted with `NIGHTLOOM_AI_SECRET`, as AI keys are, so it must be set. Use the key of a MISP user whose role may add and edit events. Requests go out from the worker and may reach your own network; turn the certificate check off only for a server with a self-signed certificate that you trust.
+Admins connect MISP servers under *Admin → MISP*; case owners then push a case as one MISP event from *Settings → Send to MISP*. See [Pushing to MISP](architecture/integrations.md#pushing-to-misp). The API keys are encrypted with `NIGHTLOOM_AI_SECRET`, as AI keys are, so it must be set. Use the key of a MISP user whose role may add and edit events. Requests go out from the worker and may reach your own network; turn the certificate check off only for a server with a self-signed certificate that you trust.
 
 ## OpenCTI
 
-Admins connect OpenCTI servers under *Admin → OpenCTI*; case owners then push a case as a STIX 2.1 bundle from *Settings → Send to OpenCTI*. See [Pushing to OpenCTI](ARCHITECTURE.md#pushing-to-opencti). Nightloom uploads the bundle to OpenCTI's file import, so OpenCTI needs its STIX import connector (*ImportFileStix*) running automatically, as its standard deployments have it, and the token's user needs *Upload knowledge files*. Tokens are encrypted with `NIGHTLOOM_AI_SECRET`, like MISP keys.
+Admins connect OpenCTI servers under *Admin → OpenCTI*; case owners then push a case as a STIX 2.1 bundle from *Settings → Send to OpenCTI*. See [Pushing to OpenCTI](architecture/integrations.md#pushing-to-opencti). Nightloom uploads the bundle to OpenCTI's file import, so OpenCTI needs its STIX import connector (*ImportFileStix*) running automatically, as its standard deployments have it, and the token's user needs *Upload knowledge files*. Tokens are encrypted with `NIGHTLOOM_AI_SECRET`, like MISP keys.
 
 ## Live updates
 
@@ -290,7 +290,7 @@ Open cases update live (who else is here, graph and comment changes) over one lo
 
 ## Third-party Shuttles
 
-Shuttles from packages Nightloom does not ship are found once they are installed in the backend image, and stay off until an admin enables them under *Admin → Shuttles*, with a reason. Enabling is for the installed version: after an upgrade of the package, enable it again. See [Third-party Shuttles](ARCHITECTURE.md#third-party-shuttles).
+Shuttles from packages Nightloom does not ship are found once they are installed in the backend image, and stay off until an admin enables them under *Admin → Shuttles*, with a reason. Enabling is for the installed version: after an upgrade of the package, enable it again. See [Third-party Shuttles](architecture/shuttles.md#third-party-shuttles).
 
 Installing a package runs its code when the API and the worker start, before anyone enables it, so read a Shuttle's code before you install it. The community index on that page is what authors say about their own packages; Nightloom does not review them.
 
@@ -360,7 +360,7 @@ The services restart automatically after a crash or a reboot (`restart: unless-s
 - [ ] **Backups:** a nightly `make backup` cron job runs, the archives are **copied off the machine** (encrypted), and a test restore has succeeded at least once.
 - [ ] **Accounts:** the first admin has a strong, unique password, and every user has their own account with the lowest role that fits (viewer, analyst or admin).
 - [ ] **Ethics:** every user has read [ETHICS.md](../ETHICS.md). Cases must state a purpose and a legal basis, and data collection is for lawful investigation of public information only.
-- [ ] **Licences of data sources:** some Shuttles have terms of their own. For example, Shodan InternetDB is free for non-commercial use only (see [Available Shuttles](../README.md#available-shuttles)).
+- [ ] **Licences of data sources:** some Shuttles have terms of their own. For example, Shodan InternetDB is free for non-commercial use only (see [Available Shuttles](user-guide.md#available-shuttles)).
 - [ ] **Never on a server:** `deploy/compose.test.yaml` and `deploy/compose.edge-test.yaml` (test-only DNS server, Caddy's internal CA, published database port).
 
 Report security problems privately, as described in [SECURITY.md](../SECURITY.md).

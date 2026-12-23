@@ -3,3 +3,9 @@ contact_links:
   - name: Report a security vulnerability
     url: https://github.com/TheRealNightmare/nightloom/security/advisories/new
     about: Report vulnerabilities privately through GitHub's Security tab. Do not open a public issue.
+  - name: Questions and ideas
+    url: https://github.com/TheRealNightmare/nightloom/discussions
+    about: Ask how to do something, share what you built, or float an idea before opening an issue.
+  - name: Documentation
+    url: https://github.com/TheRealNightmare/nightloom/blob/main/docs/README.md
+    about: The user guide, deployment, and how each part works.

@@ -30,11 +30,16 @@ body:
       label: Area
       options:
         - Graph / UI
-        - Auto-pivot
-        - Timeline / monitoring
+        - Cases, members and the audit log
+        - Shuttles, profiles, auto-pivot and patterns
+        - Timeline, change log and monitoring
         - AI analyst
-        - Evidence / export
-        - Patterns (playbooks)
+        - Evidence and exports / imports
+        - Integrations (webhooks, MISP, OpenCTI)
+        - Collaboration (comments, live updates)
+        - Browser extension
+        - Third-party Shuttles and the registry
+        - Deployment
         - Guardrails / ethics
         - Other
     validations:

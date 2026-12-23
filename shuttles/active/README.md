@@ -11,4 +11,4 @@ Verified domains*; the API and the worker check it before every run).
 
 Neither is cached (what they see is the target, now), and neither can be
 part of a scan profile or an auto-pivot. See
-[docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#the-active-shuttles).
+[the architecture docs](../../docs/architecture/built-in-shuttles.md#the-active-shuttles).

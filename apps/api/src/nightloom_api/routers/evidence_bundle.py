@@ -178,15 +178,10 @@ async def download_bundle(
         )
     case = access.case
     adders = {item.added_by for item in items if item.added_by}
-    names: dict[uuid.UUID, str] = (
-        dict(
-            (await db.execute(select(User.id, User.display_name).where(User.id.in_(adders))))
-            .tuples()
-            .all()
-        )
-        if adders
-        else {}
-    )
+    names: dict[uuid.UUID, str] = {}
+    if adders:
+        rows = await db.execute(select(User.id, User.display_name).where(User.id.in_(adders)))
+        names = {user_id: name for user_id, name in rows}
     try:
         built = await bundle.build(
             db,
