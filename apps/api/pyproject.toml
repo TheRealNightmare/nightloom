@@ -14,7 +14,7 @@ dependencies = [
     "cryptography>=46",
     "fastapi>=0.120",
     "fpdf2>=2.9.0",
-    "httpx>=0.28.1",
+    "httpx>=0.29.0",
     "neo4j>=6.4.1",
     "nightloom-core",
     "nightloom-sdk",
@@ -22,13 +22,13 @@ dependencies = [
     "pydantic>=2",
     "pydantic-settings>=2.11",
     "redis>=8.1.0",
-    "sqlalchemy[asyncio]>=2,<3",
+    "sqlalchemy[asyncio]>=2.1.10,<3",
     "uharfbuzz>=0.57.0",
-    "uvicorn[standard]>=0.38",
+    "uvicorn[standard]>=0.54.0",
 ]
 
 [build-system]
-requires = ["uv_build>=0.13.0,<0.14.0"]
+requires = ["uv_build>=0.13.9,<0.14.0"]
 build-backend = "uv_build"
 
 [tool.uv.sources]

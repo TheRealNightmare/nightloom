@@ -298,11 +298,11 @@ Every image the stack uses publishes `linux/arm64`:
 | --- | --- | --- |
 | `postgres:18.7-alpine` | PostgreSQL | yes |
 | `neo4j:2026.10.2-community` | Neo4j | yes (no 32-bit ARM) |
-| `valkey/valkey:9.0.7-alpine` | Valkey | yes |
-| `chrislusf/seaweedfs:4.54` | object storage | yes |
+| `valkey/valkey:9.2.2-alpine` | Valkey | yes |
+| `chrislusf/seaweedfs:4.58` | object storage | yes |
 | `caddy:2.11.9-alpine` | HTTPS edge (`https` profile) | yes |
-| `cloudflare/cloudflared:2026.11.1` | tunnel edge (`tunnel` profile) | yes (amd64 and arm64 only) |
-| `rclone/rclone:1.75.2` | bucket copy for backup and restore | yes |
+| `cloudflare/cloudflared:2026.12.2` | tunnel edge (`tunnel` profile) | yes (amd64 and arm64 only) |
+| `rclone/rclone:1.76.1` | bucket copy for backup and restore | yes |
 | `ghcr.io/therealnightmare/nightloom-backend:<version>` | API, worker and migrations | yes (amd64 and arm64 only) |
 | `ghcr.io/therealnightmare/nightloom-web:<version>` | web UI (nginx) | yes (amd64 and arm64 only) |
 | `python:3.12.16-slim`, `node:26.13.1-alpine3.24`, `nginxinc/nginx-unprivileged:1.30.6-alpine3.24` | base images of the Nightloom images (only pulled when building from source) | yes (Node.js: no 32-bit ARM) |

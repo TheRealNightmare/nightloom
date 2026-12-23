@@ -163,7 +163,7 @@ export function CaseListPage() {
       </div>
 
       {listing === null && errorMessage === null && <Loading label="Loading cases…" />}
-      {listing !== null && listing.items.length === 0 && (
+      {listing?.items.length === 0 && (
         <div className="empty-state">
           <h2 className="empty-state__title">{filtered ? "No matching cases" : "No cases yet"}</h2>
           <p className="empty-state__text">

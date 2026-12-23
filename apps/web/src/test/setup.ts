@@ -26,6 +26,23 @@ if (!("WebGL2RenderingContext" in globalThis)) {
   });
 }
 
+// jsdom 31.3 answers media queries itself, and reports a light colour-scheme
+// preference. Tests expect a browser with no preferences (the dark theme, full
+// motion), as before; a test that needs a preference stubs matchMedia itself.
+Object.defineProperty(window, "matchMedia", {
+  configurable: true,
+  writable: true,
+  value: (query: string): MediaQueryList =>
+    ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      dispatchEvent: () => false,
+    }) as unknown as MediaQueryList,
+});
+
 // findBy*/waitFor resolve as soon as the element appears; the default 1 s
 // limit only matters on a busy machine (parallel suites, a shared CI runner),
 // where a render can take longer and the test would fail for no real reason.

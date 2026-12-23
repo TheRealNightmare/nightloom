@@ -79,7 +79,7 @@ export function ScreenshotSection({
       <h3 className="panel__section">Looks like</h3>
       <p className="panel__text">{LOOKS_LIKE_HINT}</p>
       {failed && <p className="table__muted">The look-alike pages could not be loaded.</p>}
-      {similar !== null && similar.length === 0 && (
+      {similar?.length === 0 && (
         <p className="table__muted">No other page in this case looks like it.</p>
       )}
       {similar !== null && similar.length > 0 && (

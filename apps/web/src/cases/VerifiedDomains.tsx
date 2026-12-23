@@ -236,7 +236,7 @@ export function VerifiedDomains({ value }: { value: Case }) {
           }}
         />
       )}
-      {items !== null && items.length === 0 && (
+      {items?.length === 0 && (
         <p className="table__muted">No domains yet. Active Shuttles cannot run in this case.</p>
       )}
       {items !== null && items.length > 0 && (

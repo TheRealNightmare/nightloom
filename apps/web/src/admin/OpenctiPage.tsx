@@ -219,9 +219,7 @@ export function OpenctiPage() {
         />
       )}
       {list === null && loadError === null && <Loading label="Loading OpenCTI servers…" />}
-      {list !== null && list.items.length === 0 && (
-        <p className="table__muted">No OpenCTI server is connected.</p>
-      )}
+      {list?.items.length === 0 && <p className="table__muted">No OpenCTI server is connected.</p>}
       {list !== null && list.items.length > 0 && (
         <ul className="verification__list" aria-label="OpenCTI servers">
           {list.items.map((item) => (

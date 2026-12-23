@@ -247,7 +247,7 @@ export function Webhooks({ value }: { value: Case }) {
           }}
         />
       )}
-      {list !== null && list.items.length === 0 && (
+      {list?.items.length === 0 && (
         <p className="table__muted">No webhooks. Nothing leaves Nightloom for this case.</p>
       )}
       {list !== null && list.items.length > 0 && (

@@ -96,7 +96,7 @@ export function ScheduledRuns({ value }: { value: Case }) {
           }}
         />
       )}
-      {items !== null && items.length === 0 && (
+      {items?.length === 0 && (
         <p className="table__muted">No profile runs are scheduled in this case.</p>
       )}
       {items !== null && items.length > 0 && (

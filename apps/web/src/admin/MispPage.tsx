@@ -219,9 +219,7 @@ export function MispPage() {
         />
       )}
       {list === null && loadError === null && <Loading label="Loading MISP servers…" />}
-      {list !== null && list.items.length === 0 && (
-        <p className="table__muted">No MISP server is connected.</p>
-      )}
+      {list?.items.length === 0 && <p className="table__muted">No MISP server is connected.</p>}
       {list !== null && list.items.length > 0 && (
         <ul className="verification__list" aria-label="MISP servers">
           {list.items.map((item) => (
