@@ -31,12 +31,12 @@ The limits are ceilings, not reservations. An idle stack uses much less.
 3. **Get the release and create the secrets.** Check out the release you want to run (see [Releases](https://github.com/TheRealNightmare/nightloom/releases)), so the Compose files match its images:
 
    ```sh
-   git clone --branch v0.7.0 https://github.com/TheRealNightmare/nightloom.git
+   git clone --branch v0.8.0 https://github.com/TheRealNightmare/nightloom.git
    cd nightloom
    make secrets ARGS="--domain nightloom.example.org --acme-email you@example.org"
    ```
 
-   See [Secrets](#secrets) for what this does. It also sets `NIGHTLOOM_VERSION=0.7.0`, the checkout's version.
+   See [Secrets](#secrets) for what this does. It also sets `NIGHTLOOM_VERSION=0.8.0`, the checkout's version.
 4. **Download the images and start the stack:**
 
    ```sh
@@ -170,12 +170,12 @@ make restore BACKUP=backups/nightloom-20261119T031500Z.tar.gz
 
 ## Upgrades
 
-Read the [release notes](https://github.com/TheRealNightmare/nightloom/releases) of every version between yours and the new one first: a new major version of PostgreSQL or Neo4j needs a backup and restore, and the notes will say so. Then, for example to 0.7.0:
+Read the [release notes](https://github.com/TheRealNightmare/nightloom/releases) of every version between yours and the new one first: a new major version of PostgreSQL or Neo4j needs a backup and restore, and the notes will say so. Then, for example to 0.8.0:
 
 ```sh
 make backup                                   # always back up first
-git fetch --tags && git checkout v0.7.0       # the Compose files of the new release
-sed -i 's/^NIGHTLOOM_VERSION=.*/NIGHTLOOM_VERSION=0.7.0/' .env
+git fetch --tags && git checkout v0.8.0       # the Compose files of the new release
+sed -i 's/^NIGHTLOOM_VERSION=.*/NIGHTLOOM_VERSION=0.8.0/' .env
 make deploy-pull                              # download the new images
 make up                                       # docker compose ... up -d: recreates what changed
 ```
@@ -189,6 +189,8 @@ docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml --env-file .en
 ```
 
 `/api/v1/ready` must answer `200` and `/api/v1/health` show the new `version`; the account menu in the web UI shows it too. To go back, restore the backup you made with the old version's checkout and `NIGHTLOOM_VERSION`. Pinned third-party images (Caddy, cloudflared, the databases) only change with a Nightloom release.
+
+**From 0.7.0 to 0.8.0**: `migrate` applies migrations `0027` to `0030` (OpenCTI servers and pushes, comments, personal API tokens, third-party Shuttle approvals and the Shuttle index). Two optional settings are new: `NIGHTLOOM_SHUTTLE_INDEX_URL`, where the worker reads the community Shuttle index (set it empty to never fetch it), and `NIGHTLOOM_BACKEND_IMAGE`, for a backend image you built with extra Shuttles (see [Third-party Shuttles](#third-party-shuttles)). Neo4j moves to 2026.11.0, a minor update that needs no backup and restore. If you run the screenshot browser (`SCREENSHOTS=1`), it is rebuilt for Playwright 1.66 by the next `make up SCREENSHOTS=1`. If you put your own proxy in front of Nightloom, let it stream live updates (see [Live updates](#live-updates)). Connecting an OpenCTI server needs `NIGHTLOOM_AI_SECRET`, like MISP.
 
 **From 0.6.0 to 0.7.0**: `migrate` applies migrations `0022` to `0026` (evidence and chain of custody, STIX imports, patterns, webhooks, MISP servers and pushes). Two optional settings are new: `NIGHTLOOM_PUBLIC_URL`, so links in webhook events are absolute, and `NIGHTLOOM_WEBHOOKS_ALLOW_PRIVATE` (see [Webhooks](#webhooks)). Connecting a MISP server needs `NIGHTLOOM_AI_SECRET` (see below if you skipped it for 0.6.0).
 

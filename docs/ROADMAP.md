@@ -149,7 +149,9 @@ Complete (0.7.0), except pushing to OpenCTI, which moved to M8.
   - [x] Push a case to MISP over its API: admins connect servers, owners push the export's event, which later pushes update
 - [x] Release v0.7 ([0.7.0](../CHANGELOG.md#070---2026-12-22))
 
-## Next: M8 — Community
+## M8 — Community — done (0.8.0)
+
+Complete (0.8.0).
 
 - [x] Push a case to OpenCTI over its API (from M7): admins connect servers, owners push the STIX export to OpenCTI's file import
 - [x] Collaboration
@@ -157,3 +159,4 @@ Complete (0.7.0), except pushing to OpenCTI, which moved to M8.
   - [x] Live updates and presence: see who else is in a case, and graph and comment changes as they happen
 - [x] Browser extension: send a page's domain and address, entities in selected text and screenshots to a case, with personal API tokens
 - [x] Shuttle registry: a community index of third-party Shuttles with install steps; each stays off until an admin enables its installed version
+- [x] Release v0.8 ([0.8.0](../CHANGELOG.md#080---2026-12-23))
