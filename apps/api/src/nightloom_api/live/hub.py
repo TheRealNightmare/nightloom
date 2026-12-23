@@ -132,7 +132,7 @@ class LiveHub:
         finally:
             ready.set()
             with contextlib.suppress(Exception):
-                await pubsub.aclose()  # type: ignore[no-untyped-call]
+                await pubsub.aclose()  # type: ignore[no-untyped-call,unused-ignore]
 
     def dispatch(self, received: dict[str, Any]) -> None:
         """Hand one Valkey message to the subscribers of its channel."""
