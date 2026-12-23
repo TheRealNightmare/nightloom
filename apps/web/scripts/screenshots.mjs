@@ -862,6 +862,124 @@ try {
   await shot(extract, "extract-light.png");
   await extract.context().close();
 
+  // Comments on the lookalike: the admin asks a colleague, who answers; she has the
+  // case open too, so the header shows her under "Also here".
+  const colleague = {
+    email: "sam@example.org",
+    name: "Sam Okafor",
+    password: "demo-colleague-pass-2026",
+  };
+  const team = await newPage(browser, "light", storageState);
+  await apiCall(team, "POST", "/users", {
+    email: colleague.email,
+    display_name: colleague.name,
+    role: "analyst",
+    generate_password: false,
+    password: colleague.password,
+    must_change_password: false,
+  });
+  await apiCall(team, "PUT", `/cases/${demoId}/members`, {
+    email: colleague.email,
+    role: "editor",
+  });
+  const members = await apiCall(team, "GET", `/cases/${demoId}/members`);
+  const samId = members.find((member) => member.email === colleague.email)?.user_id;
+  const lookalike = keys.get("examp1e.org");
+  const asked = await apiCall(team, "POST", `/cases/${demoId}/comments`, {
+    entity_key: lookalike,
+    body:
+      `@${colleague.name} this copies our login page. ` +
+      "Can you check who hosts it before we report it?",
+    mentions: samId ? [samId] : [],
+  });
+  await team.context().close();
+  const sam = await newPage(browser, "light");
+  await sam.goto("/");
+  await sam.getByLabel("Email").fill(colleague.email);
+  await sam.getByLabel("Password", { exact: true }).fill(colleague.password);
+  await sam.getByRole("button", { name: "Sign in" }).click();
+  await sam.getByRole("heading", { name: "Cases", level: 1 }).waitFor();
+  await apiCall(sam, "POST", `/cases/${demoId}/comments`, {
+    entity_key: lookalike,
+    thread_id: asked.thread_id ?? asked.id,
+    body:
+      "It sits on 203.0.113.43 in AS64511, next to the shop's CDN. " +
+      "I've kept the page as evidence and will write to the host's abuse desk.",
+  });
+  sql(
+    [
+      `UPDATE comment_threads SET created_at = '2026-11-17T15:02:00Z', ` +
+        `updated_at = '2026-11-17T15:31:00Z' WHERE case_id = ${sqlText(demoId)};`,
+      `UPDATE comments SET created_at = CASE WHEN author_id = (SELECT id FROM users ` +
+        `WHERE email = ${sqlText(colleague.email)}) THEN '2026-11-17T15:31:00Z'::timestamptz ` +
+        `ELSE '2026-11-17T15:02:00Z'::timestamptz END WHERE case_id = ${sqlText(demoId)};`,
+      `UPDATE comment_mentions SET created_at = '2026-11-17T15:02:00Z' ` +
+        `WHERE case_id = ${sqlText(demoId)};`,
+    ].join("\n"),
+  );
+  // She keeps the case open while the admin's page is captured.
+  await sam.clock.setFixedTime(NOW);
+  await sam.goto(`/cases/${demoId}/graph`);
+  await sam.getByTestId("graph-canvas").waitFor();
+  const talk = await open("light", `/cases/${demoId}/graph`);
+  await graphReady(talk);
+  await talk.getByRole("combobox", { name: "Search entities" }).fill("examp1e.org");
+  await talk.getByRole("option", { name: /^examp1e\.org/ }).click();
+  await talk.waitForTimeout(1200);
+  const talkDetails = talk.getByRole("complementary", { name: "Details" });
+  const comments = talkDetails.getByRole("region", { name: "Comments" });
+  await comments.getByRole("listitem", { name: `Comment by ${colleague.name}` }).waitFor();
+  await comments.evaluate((element) => {
+    element.scrollIntoView({ block: "start" });
+  });
+  await showGraph(talk);
+  try {
+    await talk
+      .getByRole("status", { name: `Also here: ${colleague.name}` })
+      .waitFor({ timeout: 10_000 });
+  } catch {
+    console.log("presence did not show in time; capturing without it");
+  }
+  await shot(talk, "comments-light.png");
+  await talk.context().close();
+  await sam.context().close();
+
+  // Admin → Shuttles with the community index read: one Shuttle listed, with its install steps.
+  const registry = await newPage(browser, "dark", storageState);
+  const cookies = await registry.context().cookies(baseURL);
+  const csrf = cookies.find((cookie) => cookie.name === "nightloom_csrf")?.value ?? "";
+  const uploaded = await registry.request.fetch("/api/v1/admin/shuttles/index", {
+    method: "PUT",
+    headers: { "X-CSRF-Token": csrf, "Content-Type": "application/json" },
+    data: JSON.stringify({
+      format: 1,
+      shuttles: [
+        {
+          name: "example-lookup",
+          package: "nightloom-shuttle-example",
+          version: "1.2.0",
+          summary: "Looks up a domain's records in the Example Registry's public API.",
+          homepage: "https://github.com/example-ltd/nightloom-shuttle-example",
+          author: "Example Ltd",
+          license: "Apache-2.0",
+          mode: "passive",
+          accepts: ["domain"],
+          network: true,
+        },
+      ],
+    }),
+  });
+  if (!uploaded.ok()) throw new Error(`index upload: ${String(uploaded.status())}`);
+  sql(`UPDATE shuttle_index SET updated_at = '2026-11-18T09:30:00Z';`);
+  await registry.context().close();
+  const shuttles = await open("dark", "/admin/shuttles");
+  const listed = shuttles.getByRole("list", { name: "Listed Shuttles" });
+  await listed.waitFor();
+  await listed.getByText("How to install").click();
+  await listed.getByText(/FROM ghcr\.io/).waitFor();
+  await shot(shuttles, "shuttles-dark.png");
+  await shuttles.context().close();
+
   // Certificate monitoring: example.org is watched, and its last check found new names.
   // (Added last: the alert shows above the graph in every capture after this.)
   sql(

@@ -8,6 +8,10 @@ How releases are cut is described in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-23
+
+Community. Nightloom becomes a place to work together: members comment on entities and mention each other, see who else has a case open, and watch the graph change as others and Shuttles add to it. Cases can be pushed to OpenCTI as well as MISP, a browser extension sends the page you are on to a case, and Shuttles written outside Nightloom can be installed and listed in a community index, each staying off until an admin enables it.
+
 ### Added
 
 - Push to OpenCTI: admins connect OpenCTI servers (*Admin → OpenCTI*: address, API token kept encrypted with `NIGHTLOOM_AI_SECRET`, certificate check, a connection test), and case owners push a case to one of them (*Settings → Send to OpenCTI*). The pushed bundle is the STIX 2.1 export, with its redaction (person data only with a reason), limits and audit trail (`case.push`, now with `platform`); Nightloom uploads it to OpenCTI's file import, where its STIX import connector reads it. STIX IDs stay the same between pushes, so OpenCTI updates the same objects, and redacted entities keep their pseudonyms. `/api/v1/admin/opencti-servers` and `/api/v1/cases/{id}/opencti-pushes`; audit events `opencti_server.create`, `opencti_server.update` and `opencti_server.delete`; database migration `0027_opencti_servers`.
@@ -399,7 +403,8 @@ First release: self-hosted, passive collection of public infrastructure data int
 - Single-node deployment only (one host running the whole Compose stack).
 - Backups stop Neo4j briefly, because Neo4j Community Edition can only be dumped while stopped.
 
-[Unreleased]: https://github.com/TheRealNightmare/nightloom/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/TheRealNightmare/nightloom/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/TheRealNightmare/nightloom/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/TheRealNightmare/nightloom/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/TheRealNightmare/nightloom/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/TheRealNightmare/nightloom/compare/v0.4.0...v0.5.0
