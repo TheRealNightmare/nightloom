@@ -8,6 +8,7 @@ import { describeCaseError } from "../cases/errors";
 import { LoadError, Loading } from "../cases/Feedback";
 import { RelativeTime } from "../cases/RelativeTime";
 import { MENTIONS_CHANGED_EVENT } from "../components/mentionsEvents";
+import { useLiveHint } from "../live/bus";
 import { graphLinkFor, MENTIONS_HINT, NO_MENTIONS } from "./mentionsText";
 
 import "../styles/comments.css";
@@ -19,6 +20,10 @@ export function MentionsPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // A new mention, or mentions read in another tab: load the list again.
+  useLiveHint((hint) => {
+    if (hint.kind === "mentions" || hint.kind === "resync") setAttempt((n) => n + 1);
+  });
 
   useEffect(() => {
     const controller = new AbortController();

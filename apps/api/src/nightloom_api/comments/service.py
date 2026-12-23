@@ -85,8 +85,13 @@ def check_mentions(
     return chosen
 
 
-async def set_mentions(db: AsyncSession, comment: Comment, user_ids: list[uuid.UUID]) -> None:
-    """Make ``user_ids`` the comment's mentions; members still named keep their read state."""
+async def set_mentions(
+    db: AsyncSession, comment: Comment, user_ids: list[uuid.UUID]
+) -> set[uuid.UUID]:
+    """Make ``user_ids`` the comment's mentions; members still named keep their read state.
+
+    Returns the members whose inbox changed (mentioned now, or no longer).
+    """
     existing = {
         row.user_id: row
         for row in (
@@ -99,6 +104,7 @@ async def set_mentions(db: AsyncSession, comment: Comment, user_ids: list[uuid.U
     for user_id in user_ids:
         if user_id not in existing:
             db.add(CommentMention(comment_id=comment.id, case_id=comment.case_id, user_id=user_id))
+    return set(existing) ^ set(user_ids)
 
 
 async def thread_count(db: AsyncSession, case_id: uuid.UUID) -> int:

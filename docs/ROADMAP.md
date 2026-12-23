@@ -152,8 +152,8 @@ Complete (0.7.0), except pushing to OpenCTI, which moved to M8.
 ## Next: M8 — Community
 
 - [x] Push a case to OpenCTI over its API (from M7): admins connect servers, owners push the STIX export to OpenCTI's file import
-- [ ] Collaboration
+- [x] Collaboration
   - [x] Comments on entities: threads in the side panel, written by editors and owners; @mentions of members with an inbox and an unread count
-  - [ ] Live updates and presence: see who else is in a case and its changes as they happen
+  - [x] Live updates and presence: see who else is in a case, and graph and comment changes as they happen
 - [ ] Browser extension
 - [ ] Shuttle registry

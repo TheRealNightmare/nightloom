@@ -100,4 +100,6 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
 # --proxy-headers (uvicorn's default, spelled out) honours X-Forwarded-For and
 # X-Forwarded-Proto only from the addresses in FORWARDED_ALLOW_IPS (default
 # 127.0.0.1); Compose sets it to the `web` proxy's fixed address.
-CMD ["uvicorn", "nightloom_api.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
+# --timeout-graceful-shutdown: live update streams never end by themselves, so
+# on shutdown requests get 5 seconds to finish; browsers then reconnect.
+CMD ["uvicorn", "nightloom_api.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--timeout-graceful-shutdown", "5"]

@@ -10,6 +10,7 @@ import uuid
 from typing import Annotated, NoReturn
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from nightloom_api.audit import service as audit
@@ -30,13 +31,16 @@ from nightloom_api.comments.schemas import (
     ThreadOut,
     UnreadCount,
 )
+from nightloom_api.infra.cache import get_cache
 from nightloom_api.infra.db import get_session
+from nightloom_api.live import events as live
 from nightloom_api.routers.graph import canonical_key, ensure_open
 
 router = APIRouter(prefix="/cases/{case_id}", tags=["comments"])
 mentions_router = APIRouter(prefix="/mentions", tags=["comments"])
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
+Cache = Annotated[Redis, Depends(get_cache)]
 Readable = Annotated[CaseAccess, Depends(case_access(Capability.READ))]
 Editable = Annotated[CaseAccess, Depends(case_access(Capability.EDIT, lock=True))]
 
@@ -66,6 +70,16 @@ async def _record(
         case_id=access.case.id,
         details=details,
     )
+
+
+async def _changed(
+    cache: Redis, access: CaseAccess, thread: CommentThread, inboxes: set[uuid.UUID]
+) -> None:
+    """Tell the case's open streams, and the members whose inbox changed."""
+    await live.case_changed(
+        cache, access.case.id, live.Kind.COMMENTS, by=access.user.id, entity=thread.entity_key
+    )
+    await live.users_changed(cache, inboxes, live.Kind.MENTIONS)
 
 
 async def _thread_out(db: AsyncSession, thread: CommentThread) -> ThreadOut:
@@ -116,7 +130,9 @@ async def open_threads(access: Readable, db: DbSession) -> OpenCounts:
 
 
 @router.post("/comments", response_model=ThreadOut, status_code=status.HTTP_201_CREATED)
-async def create_comment(body: CommentCreate, access: Editable, db: DbSession) -> ThreadOut:
+async def create_comment(
+    body: CommentCreate, access: Editable, db: DbSession, cache: Cache
+) -> ThreadOut:
     """Start a thread on an entity, or reply in one with ``thread_id`` (editors and owners).
 
     Replying in a resolved thread reopens it. Mentioned members must belong
@@ -165,7 +181,7 @@ async def create_comment(body: CommentCreate, access: Editable, db: DbSession) -
     )
     db.add(comment)
     await db.flush()
-    await service.set_mentions(db, comment, mentioned)
+    inboxes = await service.set_mentions(db, comment, mentioned)
     await _record(
         db,
         access,
@@ -175,12 +191,13 @@ async def create_comment(body: CommentCreate, access: Editable, db: DbSession) -
         {"thread": str(thread.id), "reply": body.thread_id is not None, "mentions": len(mentioned)},
     )
     await db.commit()
+    await _changed(cache, access, thread, inboxes)
     return await _thread_out(db, thread)
 
 
 @router.patch("/comments/{comment_id}", response_model=ThreadOut)
 async def update_comment(
-    comment_id: uuid.UUID, body: CommentUpdate, access: Editable, db: DbSession
+    comment_id: uuid.UUID, body: CommentUpdate, access: Editable, db: DbSession, cache: Cache
 ) -> ThreadOut:
     """Edit your own comment (its text and mentions)."""
     await ensure_open(db, access)
@@ -195,7 +212,7 @@ async def update_comment(
         _raise(error)
     comment.body = text
     comment.edited_at = clock.utcnow()
-    await service.set_mentions(db, comment, mentioned)
+    inboxes = await service.set_mentions(db, comment, mentioned)
     await _record(
         db,
         access,
@@ -205,11 +222,14 @@ async def update_comment(
         {"thread": str(thread.id), "mentions": len(mentioned)},
     )
     await db.commit()
+    await _changed(cache, access, thread, inboxes)
     return await _thread_out(db, thread)
 
 
 @router.delete("/comments/{comment_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_comment(comment_id: uuid.UUID, access: Editable, db: DbSession) -> Response:
+async def delete_comment(
+    comment_id: uuid.UUID, access: Editable, db: DbSession, cache: Cache
+) -> Response:
     """Delete a comment: your own, or any as an owner. A placeholder stays in the thread."""
     await ensure_open(db, access)
     comment, thread = await _comment(db, access, comment_id)
@@ -220,7 +240,7 @@ async def delete_comment(comment_id: uuid.UUID, access: Editable, db: DbSession)
         )
     comment.body = ""
     comment.deleted_at = clock.utcnow()
-    await service.set_mentions(db, comment, [])
+    inboxes = await service.set_mentions(db, comment, [])
     await _record(
         db,
         access,
@@ -230,11 +250,12 @@ async def delete_comment(comment_id: uuid.UUID, access: Editable, db: DbSession)
         {"thread": str(thread.id), "own": own},
     )
     await db.commit()
+    await _changed(cache, access, thread, inboxes)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 async def _set_resolved(
-    thread_id: uuid.UUID, access: CaseAccess, db: AsyncSession, *, resolved: bool
+    thread_id: uuid.UUID, access: CaseAccess, db: AsyncSession, cache: Redis, *, resolved: bool
 ) -> ThreadOut:
     await ensure_open(db, access)
     thread = await _thread(db, access, thread_id)
@@ -251,19 +272,24 @@ async def _set_resolved(
             {},
         )
     await db.commit()
+    await _changed(cache, access, thread, set())
     return await _thread_out(db, thread)
 
 
 @router.post("/comment-threads/{thread_id}/resolve", response_model=ThreadOut)
-async def resolve_thread(thread_id: uuid.UUID, access: Editable, db: DbSession) -> ThreadOut:
+async def resolve_thread(
+    thread_id: uuid.UUID, access: Editable, db: DbSession, cache: Cache
+) -> ThreadOut:
     """Mark a thread resolved (editors and owners)."""
-    return await _set_resolved(thread_id, access, db, resolved=True)
+    return await _set_resolved(thread_id, access, db, cache, resolved=True)
 
 
 @router.post("/comment-threads/{thread_id}/reopen", response_model=ThreadOut)
-async def reopen_thread(thread_id: uuid.UUID, access: Editable, db: DbSession) -> ThreadOut:
+async def reopen_thread(
+    thread_id: uuid.UUID, access: Editable, db: DbSession, cache: Cache
+) -> ThreadOut:
     """Reopen a resolved thread (editors and owners)."""
-    return await _set_resolved(thread_id, access, db, resolved=False)
+    return await _set_resolved(thread_id, access, db, cache, resolved=False)
 
 
 # --- the mentions inbox ------------------------------------------------------------------------
@@ -287,8 +313,13 @@ async def count_mentions(user: CurrentUser, db: DbSession) -> UnreadCount:
 
 
 @mentions_router.post("/read", response_model=UnreadCount)
-async def read_mentions(body: MentionsRead, user: CurrentUser, db: DbSession) -> UnreadCount:
+async def read_mentions(
+    body: MentionsRead, user: CurrentUser, db: DbSession, cache: Cache
+) -> UnreadCount:
     """Mark some of your mentions (``ids``), or ``all``, as read."""
-    await service.mark_read(db, user.id, body.ids, every=body.all)
+    user_id = user.id
+    await service.mark_read(db, user_id, body.ids, every=body.all)
     await db.commit()
+    # Your other tabs update their count.
+    await live.users_changed(cache, {user_id}, live.Kind.MENTIONS)
     return UnreadCount(unread=await service.unread_count(db, user.id))

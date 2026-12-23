@@ -17,6 +17,8 @@ def main() -> None:
         port=PORT,
         reload=settings.env == "development",
         log_level=settings.log_level.lower(),
+        # Live update streams never end by themselves: don't let them hold up a reload.
+        timeout_graceful_shutdown=5,
     )
 
 

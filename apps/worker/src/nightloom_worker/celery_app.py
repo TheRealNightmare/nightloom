@@ -88,6 +88,7 @@ from nightloom_api.jobs.queue import (
     CeleryJobQueue,
     create_celery,
 )
+from nightloom_api.live.events import ThrottledPublisher
 from nightloom_api.logging import configure_logging
 from nightloom_api.misp import service as misp
 from nightloom_api.monitoring import service as monitoring
@@ -219,6 +220,9 @@ async def _with_config(settings: Settings, job_id: uuid.UUID, *, abandoned: bool
     sessionmaker = db_infra.create_sessionmaker(engine)
     # Created lazily: only a Shuttle that keeps evidence connects to the storage.
     storage = Storage(settings)
+    # Live update hints; connects on the first one.
+    valkey = Redis.from_url(settings.valkey_url.get_secret_value(), socket_connect_timeout=2)
+    live = ThrottledPublisher(valkey)
     try:
         if abandoned:
             await finish_abandoned(sessionmaker, job_id, TIME_LIMIT_OUTCOME)
@@ -236,6 +240,7 @@ async def _with_config(settings: Settings, job_id: uuid.UUID, *, abandoned: bool
             cache_max_entry_bytes=settings.result_cache_max_entry_bytes,
             prover=default_prover(),
             evidence=lambda case_id: S3EvidenceStore(storage, case_id),
+            live=live,
         )
         status = await run_job(job_id, config)
         # A finished job frees a job slot: its scan run (if any) may queue the next.
@@ -246,6 +251,8 @@ async def _with_config(settings: Settings, job_id: uuid.UUID, *, abandoned: bool
         )
         return status.value if status is not None else None
     finally:
+        await bounded(live.flush(), CLOSE_SECONDS, "Sending the last live update")
+        await bounded(valkey.aclose(), CLOSE_SECONDS, "Closing the Valkey client")
         await bounded(storage.aclose(), CLOSE_SECONDS, "Closing the object storage client")
         await bounded(driver.close(), CLOSE_SECONDS, "Closing the Neo4j driver")
         await bounded(engine.dispose(), CLOSE_SECONDS, "Closing the database engine")

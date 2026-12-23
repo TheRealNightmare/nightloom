@@ -1,9 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CommentThread, ThreadList } from "../../api/comments";
 import { AuthContext, type AuthContextValue } from "../../auth/context";
+import { emitLive } from "../../live/bus";
 import { clearCookies, FakeApi, json, noContent, TEST_USER } from "../../test/fakeApi";
 import { Comments } from "./Comments";
 import { mentionedIn, mentionQuery, NO_COMMENTS, READ_ONLY_HINT } from "./commentText";
@@ -249,6 +250,25 @@ describe("Comments", () => {
     await userEvent.type(await screen.findByRole("combobox", { name: "New comment" }), "Hello");
     await userEvent.click(screen.getByRole("button", { name: "Comment" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("too many comment threads");
+  });
+
+  it("loads again when someone else changes this entity's comments", async () => {
+    api.on("GET", LIST, () => json(list()));
+    show();
+    await screen.findByRole("listitem", { name: "Comment by Bea Builder" });
+    act(() => {
+      // Your own change, another entity's: nothing to load.
+      emitLive({ kind: "comments", by: ME.user_id, entity: KEY });
+      emitLive({ kind: "comments", by: BEA.user_id, entity: "domain:example.net" });
+      emitLive({ kind: "graph", by: BEA.user_id });
+    });
+    expect(api.callsTo("GET", LIST)).toHaveLength(1);
+    act(() => {
+      emitLive({ kind: "comments", by: BEA.user_id, entity: KEY });
+    });
+    await waitFor(() => {
+      expect(api.callsTo("GET", LIST)).toHaveLength(2);
+    });
   });
 
   it("says when comments could not be loaded", async () => {

@@ -38,6 +38,7 @@ from nightloom_api.routers import (
     health,
     jobs,
     layouts,
+    live,
     misp,
     monitoring,
     opencti,
@@ -78,6 +79,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             yield
         finally:
             app.state.job_queue.close()
+            hub = getattr(app.state, "live_hub", None)
+            if hub is not None:
+                await hub.aclose()
             await infra.aclose()
 
     app = FastAPI(
@@ -136,6 +140,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(opencti.case_router, prefix=resolved.api_prefix)
     app.include_router(comments.router, prefix=resolved.api_prefix)
     app.include_router(comments.mentions_router, prefix=resolved.api_prefix)
+    app.include_router(live.router, prefix=resolved.api_prefix)
     return app
 
 
