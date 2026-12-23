@@ -81,6 +81,11 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "evidence.upload": "Evidence uploaded",
   "evidence.remove": "Evidence removed",
   "evidence.export": "Evidence bundle downloaded",
+  "comment.create": "Comment added",
+  "comment.update": "Comment edited",
+  "comment.delete": "Comment deleted",
+  "comment_thread.resolve": "Comment thread resolved",
+  "comment_thread.reopen": "Comment thread reopened",
 };
 
 /** `reason` codes of failed sign-ins and admin actions. */
@@ -279,6 +284,11 @@ export function describeAuditEvent(event: AuditEvent, users: readonly User[] = [
     case "evidence.upload":
     case "evidence.remove":
     case "evidence.export":
+    case "comment.create":
+    case "comment.update":
+    case "comment.delete":
+    case "comment_thread.resolve":
+    case "comment_thread.reopen":
       return describeEvent(event);
     case "ai_provider.create":
     case "ai_provider.update":

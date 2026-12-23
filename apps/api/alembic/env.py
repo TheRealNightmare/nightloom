@@ -15,6 +15,7 @@ import nightloom_api.audit.models
 import nightloom_api.auth.models
 import nightloom_api.cases.models
 import nightloom_api.changes.models
+import nightloom_api.comments.models
 import nightloom_api.custody.models
 import nightloom_api.imports.models
 import nightloom_api.jobs.models

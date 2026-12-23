@@ -6,6 +6,7 @@ import { useAuth } from "../auth/context";
 import { ROLE_LABELS } from "../auth/messages";
 import { APP_VERSION } from "../version";
 import { ChangePasswordDialog } from "./ChangePasswordDialog";
+import { MENTIONS_CHANGED_EVENT, unreadLabel } from "./mentionsEvents";
 
 /** The first letter of a name, for the avatar ("?" for none). */
 function initialOf(name: string): string {
@@ -22,6 +23,51 @@ export interface UserMenuProps {
  * "Change password" and "Sign out", and the Nightloom version in its footer.
  * Escape closes it and returns focus to the button.
  */
+const COUNT_REFRESH_MS = 120_000;
+
+/**
+ * How many of your mentions are unread: fetched on mount, when the menu opens,
+ * when the window regains focus, every two minutes, and after the inbox marks
+ * some read. The API client loads on demand so the sign-in bundle stays small.
+ */
+function useUnreadMentions(menuOpen: boolean): number {
+  const [count, setCount] = useState(0);
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    const bump = () => {
+      setTick((value) => value + 1);
+    };
+    const timer = window.setInterval(bump, COUNT_REFRESH_MS);
+    window.addEventListener("focus", bump);
+    window.addEventListener(MENTIONS_CHANGED_EVENT, bump);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", bump);
+      window.removeEventListener(MENTIONS_CHANGED_EVENT, bump);
+    };
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    import("../api/comments")
+      .then(({ countUnreadMentions }) => countUnreadMentions({ signal: controller.signal }))
+      .then(
+        (value) => {
+          setCount(value);
+        },
+        () => {
+          // Keep the last count; the next refresh tries again.
+        },
+      );
+    return () => {
+      controller.abort();
+    };
+  }, [tick, menuOpen]);
+
+  return count;
+}
+
 export function UserMenu({ user }: UserMenuProps) {
   const { logout } = useAuth();
   const navigate = useNavigate();
@@ -33,6 +79,7 @@ export function UserMenu({ user }: UserMenuProps) {
   const menuRef = useRef<HTMLUListElement>(null);
   const menuId = useId();
   const triggerId = useId();
+  const unread = useUnreadMentions(open);
 
   const items = () => [
     ...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []),
@@ -121,6 +168,7 @@ export function UserMenu({ user }: UserMenuProps) {
       >
         <span className="avatar" aria-hidden="true">
           {initialOf(user.display_name)}
+          {unread > 0 && <span className="user-menu__dot" />}
         </span>
         <span className="user-menu__who">
           <span className="user-menu__name">{user.display_name}</span>
@@ -128,6 +176,7 @@ export function UserMenu({ user }: UserMenuProps) {
             {ROLE_LABELS[user.role]}
           </span>
         </span>
+        {unread > 0 && <span className="visually-hidden">{unreadLabel(unread)}</span>}
         <span className="user-menu__caret" aria-hidden="true" />
       </button>
       {open && (
@@ -155,6 +204,25 @@ export function UserMenu({ user }: UserMenuProps) {
                 }}
               >
                 Patterns
+              </button>
+            </li>
+            <li role="none">
+              <button
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                className="user-menu__item"
+                onClick={() => {
+                  setOpen(false);
+                  void navigate("/mentions");
+                }}
+              >
+                Mentions
+                {unread > 0 && (
+                  <span className="user-menu__count" aria-label={unreadLabel(unread)}>
+                    {unread > 99 ? "99+" : unread}
+                  </span>
+                )}
               </button>
             </li>
             <li role="none">

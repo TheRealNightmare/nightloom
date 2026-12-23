@@ -238,6 +238,22 @@ export function describeEvent(event: AuditEvent, members: readonly Member[] = []
       const sha = text(details["bundle_sha256"]);
       return `downloaded an evidence bundle${files}${sha === null ? "" : ` (SHA-256 ${sha.slice(0, 12)}…)`}`;
     }
+    case "comment.create": {
+      const mentions = typeof details["mentions"] === "number" ? details["mentions"] : 0;
+      const verb =
+        details["reply"] === true ? "replied to a comment thread" : "commented on an entity";
+      return mentions > 0
+        ? `${verb}, mentioning ${String(mentions)} ${mentions === 1 ? "member" : "members"}`
+        : verb;
+    }
+    case "comment.update":
+      return "edited a comment";
+    case "comment.delete":
+      return details["own"] === false ? "deleted a member's comment" : "deleted a comment";
+    case "comment_thread.resolve":
+      return "resolved a comment thread";
+    case "comment_thread.reopen":
+      return "reopened a comment thread";
     case "authz.denied": {
       if (details["reason"] === "not_a_member") return "was refused access (not a member)";
       if (details["reason"] === "not_view_creator") {

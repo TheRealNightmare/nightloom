@@ -90,6 +90,11 @@ export const AUDIT_ACTIONS = [
   "evidence.upload",
   "evidence.remove",
   "evidence.export",
+  "comment.create",
+  "comment.update",
+  "comment.delete",
+  "comment_thread.resolve",
+  "comment_thread.reopen",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

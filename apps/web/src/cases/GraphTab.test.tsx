@@ -194,6 +194,46 @@ describe("links to an entity", () => {
     });
   });
 
+  it("shows the selected entity's comments, opened from a mention", async () => {
+    api.on("GET", entityPath(apex.key), () => json({ ...apex, neighbours: 1 }));
+    api.on("GET", `${path}/comments?entity_key=${encodeURIComponent(apex.key)}`, () =>
+      json({
+        threads: [
+          {
+            id: "t-1",
+            entity_key: apex.key,
+            resolved: false,
+            resolved_at: null,
+            resolved_by_name: null,
+            created_at: "2026-12-22T10:00:00Z",
+            updated_at: "2026-12-22T10:00:00Z",
+            comments: [
+              {
+                id: "c-1",
+                author_id: "u-bea",
+                author_name: "Bea Builder",
+                body: "Registered the day before the phish.",
+                mentions: [],
+                created_at: "2026-12-22T10:00:00Z",
+                edited_at: null,
+                deleted: false,
+              },
+            ],
+          },
+        ],
+        members: [],
+        can_comment: true,
+        can_moderate: true,
+      }),
+    );
+    serveCase(api, { graph: graphOf([apex, www]) });
+    renderApp(`${path}/graph?entity=${encodeURIComponent(apex.key)}`);
+    await screen.findByText(/\d+ entit(y|ies), \d+ relationships?/);
+    const comments = await within(details()).findByRole("region", { name: "Comments" });
+    expect(await within(comments).findByText("Registered the day before the phish.")).toBeVisible();
+    expect(within(comments).getByRole("combobox", { name: "New comment" })).toBeVisible();
+  });
+
   it("says so when the entity is not in the graph", async () => {
     serveCase(api, { graph: graphOf([apex, www]) });
     renderApp(`${path}/graph?entity=${encodeURIComponent("domain:gone.example.org")}`);

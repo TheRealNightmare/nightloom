@@ -28,6 +28,7 @@ from nightloom_api.routers import (
     auth,
     cases,
     changes,
+    comments,
     evidence,
     evidence_bundle,
     evidence_items,
@@ -133,6 +134,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(misp.case_router, prefix=resolved.api_prefix)
     app.include_router(opencti.admin_router, prefix=resolved.api_prefix)
     app.include_router(opencti.case_router, prefix=resolved.api_prefix)
+    app.include_router(comments.router, prefix=resolved.api_prefix)
+    app.include_router(comments.mentions_router, prefix=resolved.api_prefix)
     return app
 
 

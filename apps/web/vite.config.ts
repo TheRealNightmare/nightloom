@@ -70,17 +70,24 @@ function bundleReport(): Plugin {
           ]),
         ].filter((name) => !graph2d.has(name)),
       );
-      const css: Record<string, number> = {};
-      for (const file of files) {
-        if (file.type === "asset" && file.fileName.endsWith(".css")) {
-          css[file.fileName] = gzip(file.source);
+      // Only the stylesheets these chunks load: a lazy chunk's CSS comes with it.
+      const assets = new Map(
+        files.flatMap((file) => (file.type === "asset" ? [[file.fileName, file.source]] : [])),
+      );
+      const cssOf = (names: Iterable<string>) => {
+        const sizes: Record<string, number> = {};
+        for (const name of names) {
+          for (const sheet of byName.get(name)?.viteMetadata?.importedCss ?? []) {
+            sizes[sheet] = gzip(assets.get(sheet) ?? "");
+          }
         }
-      }
+        return sizes;
+      };
       const sum = (sizes: Record<string, number>) =>
         Object.values(sizes).reduce((total, size) => total + size, 0);
-      const filesSignin = { ...sizeOf(signin), ...css };
+      const filesSignin = { ...sizeOf(signin), ...cssOf(signin) };
       const filesLoom = sizeOf(loom);
-      const files2d = { ...sizeOf(graph2d), ...css };
+      const files2d = { ...sizeOf(graph2d), ...cssOf(graph2d) };
       const files3d = sizeOf(graph3d);
       const report = {
         signin: { gzip: sum(filesSignin), files: filesSignin, threeChunks: threeIn(signin) },
