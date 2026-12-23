@@ -88,6 +88,9 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "comment_thread.reopen": "Comment thread reopened",
   "api_token.create": "API token created",
   "api_token.delete": "API token deleted",
+  "shuttle.approve": "Shuttle enabled",
+  "shuttle.revoke": "Shuttle turned off",
+  "shuttle_index.update": "Shuttle index updated",
 };
 
 /** `reason` codes of failed sign-ins and admin actions. */
@@ -252,6 +255,14 @@ export function describeAuditEvent(event: AuditEvent, users: readonly User[] = [
       return `created the API token ${text(details["name"]) ?? ""} (${text(details["prefix"]) ?? "nlt_"}…)`;
     case "api_token.delete":
       return `deleted the API token ${text(details["name"]) ?? ""} (${text(details["prefix"]) ?? "nlt_"}…)`;
+    case "shuttle.approve":
+      return `enabled the Shuttle ${event.target_id ?? ""} (${text(details["package"]) ?? "?"}==${text(details["version"]) ?? "?"})`;
+    case "shuttle.revoke":
+      return `turned off the Shuttle ${event.target_id ?? ""}`.trimEnd();
+    case "shuttle_index.update":
+      return text(details["source"]) === "uploaded"
+        ? `uploaded the Shuttle index (${typeof details["entries"] === "number" ? plural(details["entries"], "Shuttle") : "?"} listed)`
+        : "asked for the Shuttle index to be read again";
     case "webhook.create":
       return `added a webhook to ${text(details["host"]) ?? "a URL"}`;
     case "webhook.update":

@@ -164,6 +164,26 @@ describe("describeAuditEvent", () => {
       ev("api_token.delete", { name: "Laptop", prefix: "nlt_ab12cd" }),
       "deleted the API token Laptop (nlt_ab12cd…)",
     ],
+    [
+      ev(
+        "shuttle.approve",
+        { package: "nightloom-shuttle-outside", version: "1.0.0", reason: "Read its code." },
+        { target_type: "shuttle", target_id: "outside-lookup" },
+      ),
+      "enabled the Shuttle outside-lookup (nightloom-shuttle-outside==1.0.0)",
+    ],
+    [
+      ev("shuttle.revoke", {}, { target_type: "shuttle", target_id: "outside-lookup" }),
+      "turned off the Shuttle outside-lookup",
+    ],
+    [
+      ev("shuttle_index.update", { source: "uploaded", entries: 2 }),
+      "uploaded the Shuttle index (2 Shuttles listed)",
+    ],
+    [
+      ev("shuttle_index.update", { source: "https://raw.githubusercontent.com/x" }),
+      "asked for the Shuttle index to be read again",
+    ],
     [ev("webhook.create", { host: "hooks.slack.com" }), "added a webhook to hooks.slack.com"],
     [ev("webhook.update", { host: "n8n.example.org" }), "changed the webhook to n8n.example.org"],
     [ev("webhook.delete", {}), "deleted the webhook to a URL"],

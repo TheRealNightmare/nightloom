@@ -27,7 +27,6 @@ from nightloom_api.graph.repository import GraphRepository
 from nightloom_api.infra.db import get_session, get_sessionmaker
 from nightloom_api.infra.graph import get_graph_repository
 from nightloom_api.jobs.queue import JobQueue, get_job_queue
-from nightloom_api.jobs.service import get_shuttle_registry
 from nightloom_api.routers.graph import GRAPH_UNAVAILABLE, canonical_key, ensure_open
 from nightloom_api.scans import patterns, profiles, service
 from nightloom_api.scans.models import ScanProfile
@@ -39,6 +38,7 @@ from nightloom_api.scans.schemas import (
     RunOut,
     RunPage,
 )
+from nightloom_api.shuttle_registry.deps import UsableRegistry
 from nightloom_core.entities import EntityType
 from nightloom_sdk.registry import ShuttleRegistry
 
@@ -49,7 +49,7 @@ runs_router = APIRouter(prefix="/cases/{case_id}/scan-runs", tags=["scan profile
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
 Sessionmaker = Annotated[async_sessionmaker[AsyncSession], Depends(get_sessionmaker)]
-Registry = Annotated[ShuttleRegistry, Depends(get_shuttle_registry)]
+Registry = UsableRegistry
 Readable = Annotated[CaseAccess, Depends(case_access(Capability.READ))]
 RunnerLocked = Annotated[CaseAccess, Depends(case_access(Capability.RUN_SHUTTLES, lock=True))]
 Runner = Annotated[CaseAccess, Depends(case_access(Capability.RUN_SHUTTLES))]

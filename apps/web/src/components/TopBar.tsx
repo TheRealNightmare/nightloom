@@ -48,6 +48,9 @@ export function TopBar({
               <NavLink to="/admin/profiles" className="topnav__link">
                 Profiles
               </NavLink>
+              <NavLink to="/admin/shuttles" className="topnav__link">
+                Shuttles
+              </NavLink>
               <NavLink to="/admin/misp" className="topnav__link">
                 MISP
               </NavLink>

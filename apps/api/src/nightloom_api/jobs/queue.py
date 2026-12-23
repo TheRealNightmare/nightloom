@@ -58,6 +58,10 @@ MISP_TEST_HARD_LIMIT_SECONDS = 90
 # The same for OpenCTI (builds the STIX bundle, then one upload).
 OPENCTI_PUSH_TASK_NAME = "nightloom.push_opencti"
 OPENCTI_TEST_TASK_NAME = "nightloom.test_opencti_server"
+# Reading the community Shuttle registry index (one small download).
+SHUTTLE_INDEX_TASK_NAME = "nightloom.fetch_shuttle_index"
+SHUTTLE_INDEX_SOFT_LIMIT_SECONDS = 60
+SHUTTLE_INDEX_HARD_LIMIT_SECONDS = 90
 QUEUE_NAME = "shuttles"
 # The broker re-delivers a task not acknowledged within this time. It must be
 # longer than any task can run, or a long job would run twice.
@@ -127,6 +131,9 @@ class JobQueue(Protocol):
 
     async def enqueue_opencti_test(self, server_id: uuid.UUID) -> None:
         """Ask the worker to test an OpenCTI server's connection."""
+
+    async def enqueue_shuttle_index(self) -> None:
+        """Ask the worker to read the community Shuttle registry index."""
 
     def close(self) -> None:
         """Release connections."""
@@ -247,6 +254,19 @@ class CeleryJobQueue:
     async def enqueue_opencti_push(self, push_id: uuid.UUID) -> None:
         soft, hard = MISP_PUSH_SOFT_LIMIT_SECONDS, MISP_PUSH_HARD_LIMIT_SECONDS
         await self._send(OPENCTI_PUSH_TASK_NAME, push_id, soft, hard)
+
+    async def enqueue_shuttle_index(self) -> None:
+        send = partial(
+            self._app.send_task,
+            SHUTTLE_INDEX_TASK_NAME,
+            args=[],
+            queue=QUEUE_NAME,
+            soft_time_limit=SHUTTLE_INDEX_SOFT_LIMIT_SECONDS,
+            time_limit=SHUTTLE_INDEX_HARD_LIMIT_SECONDS,
+            retry=True,
+            retry_policy={"max_retries": 2, "interval_start": 0.2, "interval_step": 0.5},
+        )
+        await anyio.to_thread.run_sync(send)
 
     async def enqueue_opencti_test(self, server_id: uuid.UUID) -> None:
         soft, hard = MISP_TEST_SOFT_LIMIT_SECONDS, MISP_TEST_HARD_LIMIT_SECONDS

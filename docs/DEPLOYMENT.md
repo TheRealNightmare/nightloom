@@ -286,6 +286,32 @@ Admins connect OpenCTI servers under *Admin → OpenCTI*; case owners then push 
 
 Open cases update live (who else is here, graph and comment changes) over one long-lived server-sent events connection per browser tab, `GET /api/v1/live`. It works through the bundled Caddy and Cloudflare Tunnel edges with no settings. If you put another proxy or load balancer in front, let it stream `text/event-stream` responses without buffering and keep idle connections open for at least 30 seconds (Nightloom sends a keep-alive line every 15 seconds). When a connection breaks, browsers reconnect by themselves after 5 seconds; nothing is lost but a moment of liveness. On restart, the API gives open requests 5 seconds before closing them.
 
+## Third-party Shuttles
+
+Shuttles from packages Nightloom does not ship are found once they are installed in the backend image, and stay off until an admin enables them under *Admin → Shuttles*, with a reason. Enabling is for the installed version: after an upgrade of the package, enable it again. See [Third-party Shuttles](ARCHITECTURE.md#third-party-shuttles).
+
+Installing a package runs its code when the API and the worker start, before anyone enables it, so read a Shuttle's code before you install it. The community index on that page is what authors say about their own packages; Nightloom does not review them.
+
+To add one, build an image on top of the release you run (the page shows this file for each listed Shuttle):
+
+```dockerfile
+# Dockerfile.shuttles
+FROM ghcr.io/therealnightmare/nightloom-backend:0.8.0
+COPY --from=ghcr.io/astral-sh/uv:0.13.8 /uv /usr/local/bin/uv
+USER root
+RUN uv pip install --python /app/.venv/bin/python --no-cache nightloom-shuttle-example==1.2.0
+USER 10001:10001
+```
+
+```sh
+docker build -f Dockerfile.shuttles -t nightloom-backend-shuttles:0.8.0 .
+# in .env, next to NIGHTLOOM_VERSION=0.8.0:
+NIGHTLOOM_BACKEND_IMAGE=nightloom-backend-shuttles
+make deploy-up
+```
+
+The tag must match `NIGHTLOOM_VERSION`; rebuild the image when you upgrade Nightloom. The worker reads the index from `NIGHTLOOM_SHUTTLE_INDEX_URL` (by default `registry/index.json` on GitHub) only when an admin presses *Refresh*, through the same guarded client as Shuttles. Set it empty to never fetch it, and upload the file on the same page instead.
+
 ## Small hosts and Raspberry Pi
 
 A **Raspberry Pi 4B with 8 GB** runs Nightloom for a small team, with these settings:

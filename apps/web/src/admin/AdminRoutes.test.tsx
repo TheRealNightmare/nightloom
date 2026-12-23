@@ -38,6 +38,7 @@ describe("admin routes", () => {
       "/admin/audit",
       "/admin/profiles",
       "/admin/result-cache",
+      "/admin/shuttles",
       "/admin",
     ]) {
       const view = renderApp(path);
@@ -47,6 +48,7 @@ describe("admin routes", () => {
     expect(api.callsTo("GET", "/users")).toHaveLength(0);
     expect(api.callsTo("GET", "/audit?limit=50")).toHaveLength(0);
     expect(api.callsTo("GET", "/admin/result-cache")).toHaveLength(0);
+    expect(api.callsTo("GET", "/admin/shuttles")).toHaveLength(0);
   });
 
   it("hide the admin links from non-admins", async () => {
@@ -79,6 +81,10 @@ describe("admin routes", () => {
     expect(within(nav()).getByRole("link", { name: "Cache" })).toHaveAttribute(
       "href",
       "/admin/result-cache",
+    );
+    expect(within(nav()).getByRole("link", { name: "Shuttles" })).toHaveAttribute(
+      "href",
+      "/admin/shuttles",
     );
   });
 

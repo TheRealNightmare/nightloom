@@ -25,6 +25,7 @@ from nightloom_api.jobs.queue import (
     MISP_TEST_TASK_NAME,
     OPENCTI_PUSH_TASK_NAME,
     OPENCTI_TEST_TASK_NAME,
+    SHUTTLE_INDEX_TASK_NAME,
     TASK_NAME,
 )
 from nightloom_worker import celery_app
@@ -117,6 +118,19 @@ def test_opencti_server_tests_run_the_test(monkeypatch: pytest.MonkeyPatch) -> N
     server_id = uuid.uuid4()
     assert celery_app.test_opencti_server_task.run(str(server_id)) == "ok"
     assert seen == [server_id]
+
+
+def test_the_shuttle_index_task_fetches_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert SHUTTLE_INDEX_TASK_NAME in celery_app.app.tasks
+    calls: list[Settings] = []
+
+    async def fake(settings: Settings) -> str:
+        calls.append(settings)
+        return "ok"
+
+    monkeypatch.setattr(celery_app, "_fetch_shuttle_index", fake)
+    assert celery_app.fetch_shuttle_index_task.run() == "ok"
+    assert len(calls) == 1
 
 
 def test_agent_answers_fail_cleanly_at_the_soft_limit(monkeypatch: pytest.MonkeyPatch) -> None:

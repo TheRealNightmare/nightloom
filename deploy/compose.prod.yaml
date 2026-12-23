@@ -25,9 +25,10 @@
 #     compose.source.yaml (`make ... FROM_SOURCE=1`).
 
 # The release images (.github/workflows/release.yml). api, worker and migrate
-# share the backend image.
+# share the backend image; NIGHTLOOM_BACKEND_IMAGE swaps it for one you built
+# on top of it with third-party Shuttles (docs/DEPLOYMENT.md#third-party-shuttles).
 x-backend-image: &backend-image
-  image: ghcr.io/therealnightmare/nightloom-backend:${NIGHTLOOM_VERSION:?set NIGHTLOOM_VERSION in .env (the release to run, e.g. 0.1.0)}
+  image: ${NIGHTLOOM_BACKEND_IMAGE:-ghcr.io/therealnightmare/nightloom-backend}:${NIGHTLOOM_VERSION:?set NIGHTLOOM_VERSION in .env (the release to run, e.g. 0.1.0)}
 
 # json-file logs, rotated: at most 5 x 10 MB per container.
 x-logging: &logging

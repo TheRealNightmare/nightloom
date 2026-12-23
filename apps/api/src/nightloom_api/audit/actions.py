@@ -107,6 +107,10 @@ class AuditAction(StrEnum):
     EVIDENCE_EXPORT = "evidence.export"
     API_TOKEN_CREATE = "api_token.create"  # noqa: S105 - an action name
     API_TOKEN_DELETE = "api_token.delete"  # noqa: S105 - an action name
+    # Third-party Shuttles enabled by an admin, and the registry index.
+    SHUTTLE_APPROVE = "shuttle.approve"
+    SHUTTLE_REVOKE = "shuttle.revoke"
+    SHUTTLE_INDEX_UPDATE = "shuttle_index.update"
 
 
 class AuditOutcome(StrEnum):
@@ -138,6 +142,7 @@ class TargetType(StrEnum):
     SCAN_SCHEDULE = "scan_schedule"
     OWNERSHIP = "ownership"
     CT_WATCH = "ct_watch"
+    SHUTTLE = "shuttle"
     CT_ALERT = "ct_alert"
     AI_PROVIDER = "ai_provider"
     AI_SUMMARY = "ai_summary"

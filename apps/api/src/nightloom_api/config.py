@@ -126,6 +126,13 @@ class Settings(BaseSettings):
     # receiver on the same network, such as n8n). Off: public HTTPS only.
     webhooks_allow_private: bool = False
 
+    # --- third-party Shuttles (see nightloom_api.shuttle_registry) ---
+    # Where the worker reads the community Shuttle registry index from (https
+    # only); empty: never fetched (an admin can still upload the file).
+    shuttle_index_url: str = (
+        "https://raw.githubusercontent.com/TheRealNightmare/nightloom/main/registry/index.json"
+    )
+
     @field_validator("ai_secret", mode="before")
     @classmethod
     def _blank_ai_secret(cls, value: object) -> object:

@@ -156,4 +156,4 @@ Complete (0.7.0), except pushing to OpenCTI, which moved to M8.
   - [x] Comments on entities: threads in the side panel, written by editors and owners; @mentions of members with an inbox and an unread count
   - [x] Live updates and presence: see who else is in a case, and graph and comment changes as they happen
 - [x] Browser extension: send a page's domain and address, entities in selected text and screenshots to a case, with personal API tokens
-- [ ] Shuttle registry
+- [x] Shuttle registry: a community index of third-party Shuttles with install steps; each stays off until an admin enables its installed version

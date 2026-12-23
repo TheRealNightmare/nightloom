@@ -23,11 +23,12 @@ from nightloom_api.infra.graph import get_graph_repository
 from nightloom_api.jobs import service
 from nightloom_api.jobs.models import Job, JobStatus
 from nightloom_api.ownership.models import OwnershipVerification
+from nightloom_api.shuttle_registry.models import ShuttleApproval
 from nightloom_core.entities import EntityType, Sensitivity
 from nightloom_core.relationships import RelationType
 from nightloom_sdk import EntityInput, Finding, Mode, Shuttle, ShuttleContext, ShuttleMeta
 from nightloom_sdk.meta import MAX_TIMEOUT_SECONDS
-from nightloom_sdk.registry import ShuttleRegistry
+from nightloom_sdk.registry import ShuttleOrigin, ShuttleRegistry
 from nightloom_shuttle_registrable_domain import RegistrableDomain
 from support import PREFIX, csrf, login
 
@@ -335,6 +336,38 @@ async def test_bad_job_requests(
     assert response.status_code == status_code
     assert message in response.json()["detail"]
     assert job_queue.sent == []
+
+
+class Outside(_Nothing):
+    meta = _meta("outside-lookup")
+
+
+async def test_a_third_party_shuttle_runs_only_once_enabled(
+    world: World, db_app: FastAPI, infra: Infra, job_queue: RecordingJobQueue
+) -> None:
+    registry = ShuttleRegistry([RegistrableDomain])
+    registry.add(Outside, origin=ShuttleOrigin("nightloom-shuttle-outside", "1.0.0"))
+    db_app.dependency_overrides[service.get_shuttle_registry] = lambda: registry
+    editor = world.clients["editor"]
+
+    refused = await start(editor, world.case_id, "outside-lookup")
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == "Unknown Shuttle."
+    listed = await editor.get(f"{PREFIX}/shuttles")
+    assert [row["name"] for row in listed.json()] == ["registrable-domain"]
+
+    async with infra.sessionmaker() as db, db.begin():
+        db.add(
+            ShuttleApproval(
+                name="outside-lookup",
+                package="nightloom-shuttle-outside",
+                version="1.0.0",
+                reason="Read its code before enabling it.",
+            )
+        )
+    accepted = await start(editor, world.case_id, "outside-lookup")
+    assert accepted.status_code == 201, accepted.text
+    assert len(job_queue.sent) == 1
 
 
 async def test_body_is_validated(world: World) -> None:

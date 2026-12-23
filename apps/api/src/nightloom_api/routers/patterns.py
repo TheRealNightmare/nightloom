@@ -22,16 +22,16 @@ from nightloom_api.audit.service import Actor
 from nightloom_api.auth.deps import CurrentUser, client_ip, require_role
 from nightloom_api.auth.models import Role, User
 from nightloom_api.infra.db import get_session
-from nightloom_api.jobs.service import get_shuttle_registry
 from nightloom_api.scans import patterns
 from nightloom_api.scans.models import PatternRow
 from nightloom_api.scans.schemas import PatternCreate, PatternOut, PatternUpdate, StepBody
+from nightloom_api.shuttle_registry.deps import UsableRegistry
 from nightloom_sdk.registry import ShuttleRegistry
 
 router = APIRouter(prefix="/patterns", tags=["patterns"])
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
-Registry = Annotated[ShuttleRegistry, Depends(get_shuttle_registry)]
+Registry = UsableRegistry
 Author = Annotated[User, Depends(require_role(Role.ADMIN, Role.ANALYST))]
 
 BUILT_IN_READ_ONLY = "Built-in patterns cannot be changed or deleted. Save a copy to change it."

@@ -3665,6 +3665,31 @@ tr[data-active="false"] td:first-child {
   font-size: 12px;
 }
 
+/* --- Admin: Shuttles ---------------------------------------------------- */
+
+.registry-list {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.registry-list__item {
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+
+.registry-list__item p {
+  margin: 6px 0;
+}
+
+.registry-upload:focus-within {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+
 /* --- Small screens ------------------------------------------------------- */
 
 @media (width <= 900px) {

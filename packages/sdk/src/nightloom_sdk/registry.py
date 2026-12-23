@@ -19,6 +19,7 @@ import argparse
 import inspect
 import sys
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from functools import lru_cache
 from importlib.metadata import EntryPoint, entry_points
 
@@ -29,6 +30,14 @@ from nightloom_sdk.meta import ShuttleMeta
 from nightloom_sdk.shuttle import Shuttle, ShuttleConfigurationError
 
 ENTRY_POINT_GROUP = "nightloom.shuttles"
+
+
+@dataclass(frozen=True)
+class ShuttleOrigin:
+    """The installed distribution a Shuttle came from."""
+
+    package: str
+    version: str
 
 
 class RegistryError(Exception):
@@ -57,16 +66,40 @@ class ShuttleRegistry:
 
     def __init__(self, shuttles: Iterable[type[Shuttle]] = ()) -> None:
         self._shuttles: dict[str, type[Shuttle]] = {}
+        self._origins: dict[str, ShuttleOrigin] = {}
         for shuttle in shuttles:
             self.add(shuttle)
 
-    def add(self, shuttle: type[Shuttle], *, where: str | None = None) -> None:
+    def add(
+        self,
+        shuttle: type[Shuttle],
+        *,
+        where: str | None = None,
+        origin: ShuttleOrigin | None = None,
+    ) -> None:
         where = where or f"{shuttle.__module__}.{shuttle.__qualname__}"
         shuttle = validate_shuttle_class(shuttle, where=where)
         name = shuttle.meta.name
         if name in self._shuttles:
             raise RegistryError(f"Two Shuttles are named {name!r} ({where}).")
         self._shuttles[name] = shuttle
+        if origin is not None:
+            self._origins[name] = origin
+
+    def origin(self, name: str) -> ShuttleOrigin | None:
+        """The package and version a discovered Shuttle came from (None if added directly)."""
+        return self._origins.get(name)
+
+    def without(self, names: Iterable[str]) -> "ShuttleRegistry":
+        """A copy of this registry without the named Shuttles."""
+        left_out = set(names)
+        copy = ShuttleRegistry()
+        for name, shuttle in self._shuttles.items():
+            if name not in left_out:
+                copy._shuttles[name] = shuttle
+                if name in self._origins:
+                    copy._origins[name] = self._origins[name]
+        return copy
 
     @classmethod
     def discover(cls, *, found: Sequence[EntryPoint] | None = None) -> "ShuttleRegistry":
@@ -84,7 +117,13 @@ class ShuttleRegistry:
                 raise RegistryError(
                     f"{where} must be named after its Shuttle ({shuttle.meta.name!r})."
                 )
-            registry.add(shuttle, where=where)
+            dist = point.dist
+            origin = (
+                ShuttleOrigin(package=dist.metadata["Name"], version=dist.version)
+                if dist is not None
+                else None
+            )
+            registry.add(shuttle, where=where, origin=origin)
         return registry
 
     def get(self, name: str) -> type[Shuttle] | None:
