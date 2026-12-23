@@ -86,6 +86,8 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "comment.delete": "Comment deleted",
   "comment_thread.resolve": "Comment thread resolved",
   "comment_thread.reopen": "Comment thread reopened",
+  "api_token.create": "API token created",
+  "api_token.delete": "API token deleted",
 };
 
 /** `reason` codes of failed sign-ins and admin actions. */
@@ -246,6 +248,10 @@ export function describeAuditEvent(event: AuditEvent, users: readonly User[] = [
       return `changed the pattern ${text(details["name"]) ?? ""}`.trimEnd();
     case "pattern.delete":
       return `deleted the pattern ${text(details["name"]) ?? ""}`.trimEnd();
+    case "api_token.create":
+      return `created the API token ${text(details["name"]) ?? ""} (${text(details["prefix"]) ?? "nlt_"}…)`;
+    case "api_token.delete":
+      return `deleted the API token ${text(details["name"]) ?? ""} (${text(details["prefix"]) ?? "nlt_"}…)`;
     case "webhook.create":
       return `added a webhook to ${text(details["host"]) ?? "a URL"}`;
     case "webhook.update":

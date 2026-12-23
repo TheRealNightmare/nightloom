@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from nightloom_api.audit import service as audit
 from nightloom_api.audit.actions import AuditAction, AuditOutcome
 from nightloom_api.audit.service import Actor
-from nightloom_api.auth.deps import FORBIDDEN, client_ip, current_user, route_path
+from nightloom_api.auth.deps import FORBIDDEN, actor_for, current_user, route_path
 from nightloom_api.auth.models import Role, User
 from nightloom_api.cases.models import Case, CaseMember, CaseRole
 from nightloom_api.infra.db import get_session, get_sessionmaker
@@ -169,7 +169,7 @@ def case_access(
         db: Annotated[AsyncSession, Depends(get_session)],
         make_session: Annotated[async_sessionmaker[AsyncSession], Depends(get_sessionmaker)],
     ) -> CaseAccess:
-        actor = Actor.for_user(user, client_ip(request))
+        actor = actor_for(request, user)
         global_role = user.role
         statement = (
             select(Case, CaseMember.role)

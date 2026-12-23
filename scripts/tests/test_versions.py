@@ -49,10 +49,11 @@ def make_workspace(root: Path, python_version: str = "1.2.3", npm_version: str =
         path.write_text(PYPROJECT.format(name=directory.replace("/", "-"), version=python_version))
     # The virtual workspace root has no [project] table and is not a manifest.
     (root / "pyproject.toml").write_text('[tool.uv.workspace]\nmembers = ["apps/*"]\n')
-    web = root / "apps/web"
-    web.mkdir(parents=True)
-    package = {"name": "@nightloom/web", "version": npm_version, "private": True}
-    (web / "package.json").write_text(json.dumps(package, indent=2) + "\n")
+    for name in ("web", "extension"):
+        app = root / "apps" / name
+        app.mkdir(parents=True)
+        package = {"name": f"@nightloom/{name}", "version": npm_version, "private": True}
+        (app / "package.json").write_text(json.dumps(package, indent=2) + "\n")
     (root / ".env.example").write_text(
         f"NIGHTLOOM_ENV=development\n# NIGHTLOOM_VERSION={npm_version}\n"
     )
@@ -112,7 +113,7 @@ def test_passes_when_every_manifest_agrees(
 ) -> None:
     root = make_workspace(tmp_path)
     assert cv.main(["--root", str(root)]) == 0
-    assert capsys.readouterr().out == "All 6 manifests have version 1.2.3.\n"
+    assert capsys.readouterr().out == "All 7 manifests have version 1.2.3.\n"
     assert cv.main(["--root", str(root), "--tag", "v1.2.3"]) == 0
     assert "matching the tag v1.2.3" in capsys.readouterr().out
     assert cv.main(["--root", str(root), "--print"]) == 0

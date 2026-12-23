@@ -76,6 +76,14 @@ export const routes: RouteObject[] = [
         hydrateFallbackElement: <Splash />,
       },
       {
+        path: "account/tokens",
+        // The user's API tokens for the browser extension: loaded on demand.
+        lazy: async () => ({
+          Component: (await import("../account/ApiTokensPage")).ApiTokensPage,
+        }),
+        hydrateFallbackElement: <Splash />,
+      },
+      {
         path: "account/ai",
         // The user's own AI providers: loaded on demand.
         lazy: async () => ({

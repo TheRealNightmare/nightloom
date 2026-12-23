@@ -96,3 +96,28 @@ class Session(Base):
 
     def __repr__(self) -> str:
         return f"Session(id={self.id!s}, user_id={self.user_id!s})"
+
+
+class ApiToken(Base):
+    """A personal API token for the browser extension. Only its SHA-256 is stored.
+
+    A token acts as its user, but only on the routes in
+    :data:`nightloom_api.auth.tokens.TOKEN_ROUTES`.
+    """
+
+    __tablename__ = "api_tokens"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(80))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    # The token's first characters ("nlt_" and 6 more), to tell tokens apart.
+    prefix: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    def __repr__(self) -> str:
+        return f"ApiToken(id={self.id!s}, user_id={self.user_id!s}, prefix={self.prefix!r})"

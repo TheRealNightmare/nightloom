@@ -6,7 +6,8 @@
     scripts/check-versions.py --print         # print the version (SemVer form)
 
 The application version lives in every Python package of the uv workspace
-(packages/*, apps/api, apps/worker, shuttles/*) and in apps/web/package.json.
+(packages/*, apps/api, apps/worker, shuttles/*), in apps/web/package.json and in
+apps/extension/package.json (the browser extension's manifest takes it at build time).
 They are released together, so they must always be equal. The commented
 ``# NIGHTLOOM_VERSION=`` line of .env.example (the release production pulls)
 is checked too. A Shuttle's own
@@ -39,7 +40,7 @@ PYTHON_MANIFEST_GLOBS = (
     "apps/*/pyproject.toml",
     "shuttles/*/pyproject.toml",
 )
-NPM_MANIFESTS = ("apps/web/package.json",)
+NPM_MANIFESTS = ("apps/web/package.json", "apps/extension/package.json")
 # The release production runs, as documented in the env template (a comment).
 ENV_EXAMPLE = ".env.example"
 ENV_VERSION_LINE = re.compile(r"^# NIGHTLOOM_VERSION=(?P<version>\S*)$", re.MULTILINE)

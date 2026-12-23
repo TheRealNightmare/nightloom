@@ -95,6 +95,8 @@ export const AUDIT_ACTIONS = [
   "comment.delete",
   "comment_thread.resolve",
   "comment_thread.reopen",
+  "api_token.create",
+  "api_token.delete",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

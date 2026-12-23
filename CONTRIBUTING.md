@@ -144,6 +144,10 @@ make e2e
 
 Add dependencies with `pnpm --dir apps/web add <package>` (or `add -D` for tooling) and commit the updated `pnpm-lock.yaml`.
 
+### Browser extension
+
+The extension lives in [`apps/extension`](apps/extension/) (plain TypeScript, no runtime dependencies), in the same pnpm workspace. `make check-extension` runs ESLint, Prettier, `tsc` and Vitest with coverage; `make extension-build` builds it into `apps/extension/dist` (load that folder unpacked) and `make extension-zip` packages it. See its [README](apps/extension/README.md).
+
 ## Running the stack
 
 [`deploy/compose.yaml`](deploy/compose.yaml) runs the API together with its infrastructure. It needs [Docker](https://docs.docker.com/get-started/get-docker/) with the Compose plugin and about 1.5 GB of free RAM (Neo4j uses most of it).
@@ -273,12 +277,12 @@ Every pull request and every push to `main` runs the [CI workflow](.github/workf
 
 | Job | What it checks |
 | --- | --- |
-| `versions` | `scripts/check-versions.py`: every package (Python manifests, `apps/web/package.json`, the `.env.example` example) has the same version, and `CHANGELOG.md` has a section for it (see [docs/RELEASING.md](docs/RELEASING.md)) |
+| `versions` | `scripts/check-versions.py`: every package (Python manifests, `apps/web/package.json`, `apps/extension/package.json`, the `.env.example` example) has the same version, and `CHANGELOG.md` has a section for it (see [docs/RELEASING.md](docs/RELEASING.md)) |
 | `lint` | All pre-commit hooks except mypy and the web hooks (Ruff lint and format, YAML/TOML checks, whitespace) |
 | `typecheck` | `make typecheck` (mypy, strict) |
 | `core-compat` | `make test-core-compat` for one Python each (3.12.0, latest 3.12, 3.13): the `packages/core` tests, so canonical keys stay identical across interpreters |
 | `test` | `make test` (unit, database and graph tests of the API, worker, core, SDK and built-in Shuttles, at least 90% coverage) against PostgreSQL, Valkey and Neo4j service containers; the coverage report is uploaded as an artifact |
-| `web` | `pnpm install --frozen-lockfile`, then `make web-lint`, `web-typecheck`, `web-test` (at least 80% coverage; the report is uploaded as an artifact) and `web-build` |
+| `web` | `pnpm install --frozen-lockfile`, then `make web-lint`, `web-typecheck`, `web-test` (at least 80% coverage; the report is uploaded as an artifact) and `web-build`; then the browser extension's `make extension-lint`, `extension-typecheck`, `extension-test` and `extension-zip` (the zip is uploaded as the `browser-extension` artifact) |
 | `docker` | `deploy/compose.yaml` (alone, with `deploy/compose.test.yaml` and with the `screenshots` profile) is valid; every production variant (`deploy/tests/check-prod-ports.sh`: each edge profile, small host) is valid, publishes only the edge's ports and pulls the release images of the current version instead of building; the API image builds and, started on its own, answers `/api/v1/health` with 200 and `/api/v1/ready` with 503; it ships Celery and the built-in Shuttles (`crtsh`, `crtsh-keyword`, `dns`, `favicon`, `http-headers`, `internetdb`, `port-check`, `rdap`, `site-files`, `web-tech`, `registrable-domain`, `reverse-dns`, `ripestat`, `screenshot`, `typosquats`, `wayback`; the worker uses the same image), their configuration check passes with the defaults and refuses a private DNS resolver; the web image builds and serves `/` as HTML, and its nginx trusts the client address only from the configured edge (`deploy/tests/nginx-real-ip.sh`) |
 | `integration` | Starts the full stack with `make up TEST_DNS=1 SCREENSHOTS=1` (adds the test-only CoreDNS server and the screenshot browser service), runs `make test-integration TEST_DNS=1` (including a `registrable-domain` job and a `dns` job against the test zone, end to end through the API, Valkey, the worker and Neo4j), runs `make check-browser` (`deploy/tests/check-browser.sh`: the browser container cannot reach the internet, and the worker draws a page in it whose every request a fake site answers through the broker), checks `/api/v1/health` through the web container's proxy, then installs Playwright's Chromium and runs `make e2e` with throwaway CI-only credentials (the DNS Shuttle test uses the test zone); dumps the container logs and uploads the Playwright report on failure |
 | `deploy` | The production stack ([`deploy/compose.prod.yaml`](deploy/compose.prod.yaml)) with secrets from `make secrets` and the HTTPS edge using Caddy's internal CA, with the images built from the commit instead of pulled (`make up EDGE_TEST=1 FROM_SOURCE=1`): `make test-edge` (the real client IP through Caddy and nginx despite spoofed headers, `Secure` cookies, HSTS, body limit, HTTP redirect), then `make test-backup-restore` (seed a case, entities, audit events and an object, back up, delete every volume, restore, verify) |

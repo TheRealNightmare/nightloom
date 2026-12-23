@@ -1,4 +1,4 @@
-/* Comments and the mentions inbox: loaded with their lazy chunks. */
+/* Comments, the mentions inbox and the API tokens page: loaded with their lazy chunks. */
 
 /* Comments on an entity, in the side panel. */
 .comments__threads,
@@ -152,4 +152,34 @@
   margin: 0;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+/* API tokens (account page; loaded with it). */
+.token-form {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  gap: 0 12px;
+  align-items: end;
+  max-width: 720px;
+}
+
+.token-form .button {
+  margin-bottom: 16px;
+}
+
+.token-created {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.token-secret code {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+@media (max-width: 640px) {
+  .token-form {
+    grid-template-columns: 1fr;
+  }
 }
